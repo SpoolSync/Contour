@@ -389,6 +389,12 @@ nav.tabs [data-tab="progress"]{display:none}
 #app.ro nav.tabs{grid-template-columns:repeat(4,1fr)}
 .pick{display:flex;flex-direction:column;gap:10px}
 .pick .opt small.st{color:var(--good);font-weight:600}
+.micbtn{width:84px;height:84px;border-radius:50%;border:0;background:var(--scan);color:#fff;font-size:34px;align-self:center;box-shadow:0 6px 20px color-mix(in srgb,var(--scan) 40%,transparent)}
+.micbtn.on{background:var(--high);animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.07)}}
+.vlck{display:flex;gap:10px;align-items:flex-start;flex:1}.vlck input{width:20px;height:20px;margin-top:2px;accent-color:var(--good)}
+.vlck small{display:block;color:var(--muted);font-size:12.5px}.entry.off{opacity:.5}
+.quickbar{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .linkbtn{border:0;background:none;color:var(--high);font-weight:600;font-size:12px;padding:0}
 </style>
 </head>
@@ -875,6 +881,7 @@ function viewToday(){
   <section class="card"><div class="row between"><div><h2>Water</h2><p class="sub">${wn} of ${WATER_GOAL} glasses · 250 ml each</p></div>
     <div class="step"><button data-act="water" data-d="-1" aria-label="One glass less">−</button><span>${wn}</span><button data-act="water" data-d="1" aria-label="One glass more">+</button></div></div>
     <div class="water" aria-hidden="true">${[...Array(Math.max(WATER_GOAL, wn))].map((_, i) => `<i class="${i < wn ? "on" : ""}"></i>`).join("")}</div></section>
+  ${!viewing ? `<div class="quickbar"><button class="btn" data-act="vl-open">🎙 Voice log</button><button class="btn alt" data-act="addfood" data-meal="${mealNow()}">Add food</button></div>${recentStrip()}` : ""}
   ${healthCard()}
   ${actCard()}
   ${fastCard()}
@@ -1970,6 +1977,10 @@ async function deviceScan(front, side){
 }
 /* ---------- quick logging: recent foods, saved meals, copy yesterday ---------- */
 let lastQuick = [];
+function recentStrip(){
+  if (vd() !== today()) return ""; const R = quickItems(mealNow()).slice(0, 6); if (!R.length) return "";
+  lastQuick = R; return `<section class="card"><div class="row between"><h2>Recently logged</h2><span class="sub">Tap to add to ${mealNow().toLowerCase()}</span></div><div class="chips">${R.map((e, i) => `<button class="chip" data-act="quick-now" data-i="${i}">${esc(e.name)} · ${Math.round(e.kcal*e.qty)}</button>`).join("")}</div></section>`;
+}
 function quickItems(meal){
   const map = new Map();
   for (let i = 0; i < 30; i++) for (const e of state.days[daysAgo(i)] || []){ const k = (e.name + "|" + (e.serv || "")).toLowerCase(); let x = map.get(k); if (!x){ x = {e, n:0, last:i, inMeal:0}; map.set(k, x); } x.n++; if (e.meal === meal) x.inMeal++; }
@@ -2449,6 +2460,69 @@ function notesSheet(cid){
   openSheet(`${head("Notes on " + esc(firstN(c.name)))}<p class="sub">Private to you. ${esc(firstN(c.name))} never sees these. Stored encrypted in your own account.</p>
     <textarea id="cn-t" rows="10" maxlength="4000" style="width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;font-size:16px;color:var(--ink)" placeholder="Injuries, preferences, what worked, what to try next.">${esc((S.tnotes || {})[cid] || "")}</textarea>
     <button class="btn" data-act="co-notes-save" data-cid="${esc(cid)}">Save notes</button>`);
+}
+/* ---------- voice log: say what you ate; matched to your own recent foods first, AI only for the rest ---------- */
+let vl = null, vlRec = null;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const NUMW = {a:1, an:1, one:1, single:1, two:2, couple:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10, half:0.5, quarter:0.25};
+function vlParse(text){
+  const parts = String(text || "").toLowerCase().replace(/[.!?]/g, ",").split(/,|\band then\b|\bplus\b|\bwith\b|\band\b|\balso\b/).map(x => x.trim()).filter(x => x.length > 1);
+  const recent = []; const seen = new Set();
+  for (let i = 0; i < 45; i++) for (const e of state.days[daysAgo(i)] || []){ const k = e.name.toLowerCase(); if (!seen.has(k)){ seen.add(k); recent.push(e); } }
+  const meals = state.meals || [], pool = [...(state.myFoods || []), ...FOODS];
+  const clean = s2 => s2.replace(/^(i (had|ate|drank)|had|ate|drank|for (breakfast|lunch|dinner|snacks?)|some|my usual|my|the|of)\s+/g, "").replace(/^(i (had|ate|drank)|had|ate|drank|some|my usual|my|the|of)\s+/g, "").trim();
+  const words = s2 => s2.split(/\s+/).filter(w => w.length > 2 && !["cup","cups","bowl","bowls","plate","glass","piece","pieces","slice","slices","small","large","big","medium"].includes(w));
+  const score = (name, ws) => { const n = name.toLowerCase(); let hit = 0; for (const w of ws) if (n.includes(w.replace(/s$/, ""))) hit++; return ws.length ? hit/ws.length - n.length/500 : 0; };
+  const out = [];
+  for (const raw of parts){
+    let p = clean(raw), qty = 1, said = false; const m = p.match(/^(\d+(?:\.\d+)?|[a-z]+)\s+(.*)$/);
+    if (m && (NUMW[m[1]] || +m[1] > 0)){ qty = NUMW[m[1]] || +m[1]; said = !["a","an"].includes(m[1]); p = clean(m[2]); }
+    if (/^(and|um|uh)?$/.test(p)) continue;
+    const ws = words(p); if (!ws.length) continue;
+    const wr = words(raw.replace(/\b(i|had|ate|my|the|for)\b/g, " ").trim()), sm = meals.find(x => score(x.name, ws) >= 0.9 || (wr.length && score(x.name, wr) >= 0.9)); if (sm){ for (const e of sm.items) out.push({name:e.name, serv:e.serv, kcal:e.kcal, p:e.p, c:e.c, f:e.f, qty:e.qty || 1, src:"Your meal", on:true}); continue; }
+    let best = null, bs = 0.5; for (const e of recent){ const s3 = score(e.name, ws) + 0.15; if (s3 > bs){ bs = s3; best = e; } }
+    if (best){ out.push({name:best.name, serv:best.serv, kcal:best.kcal, p:best.p, c:best.c, f:best.f, qty:said ? qty : (best.qty || 1), src:"Recently logged", on:true}); continue; }
+    let fb = null, fs = 0.66; for (const a of pool){ const s3 = score(a[0], ws); if (s3 > fs){ fs = s3; fb = a; } }
+    if (fb){ out.push({name:fb[0], serv:fb[1], kcal:fb[2], p:fb[3], c:fb[4], f:fb[5], qty, src:"Food list", on:true}); continue; }
+    out.push({ask:p, qty, src:"Not found", on:false});
+  }
+  return out;
+}
+function vlSheet(meal){
+  const h = new Date().getHours(); vl = {meal:meal || (h < 11 ? "Breakfast" : h < 15 ? "Lunch" : h < 21 ? "Dinner" : "Snacks"), text:"", items:[], busy:false, msg:""};
+  vlDraw();
+}
+function vlDraw(){
+  const V = vl, list = V.items, sel = list.filter(x => x.on && !x.ask), k = Math.round(sel.reduce((a, x) => a + x.kcal*x.qty, 0)), miss = list.filter(x => x.ask);
+  openSheet(`${head("Voice log")}<div class="chips">${MEALS.map(m => `<button class="chip${m === V.meal ? " on" : ""}" data-act="vl-meal" data-v="${m}">${m}</button>`).join("")}</div>
+    ${SR ? `<button class="micbtn${vlRec ? " on" : ""}" data-act="vl-mic" aria-label="${vlRec ? "Stop listening" : "Start speaking"}"><span aria-hidden="true">${vlRec ? "■" : "🎙"}</span></button><p class="sub" style="text-align:center;margin:0">${vlRec ? "Listening… say it like “two rotis, a bowl of dal and a coffee”." : "Tap and say what you ate."}</p>`
+      : `<p class="sub">Tap the microphone on your keyboard and say what you ate, or type it.</p>`}
+    <textarea id="vl-text" rows="2" placeholder="two rotis, a bowl of dal and a coffee" aria-label="What you ate">${esc(V.text)}</textarea>
+    <button class="btn alt" data-act="vl-go">Find these foods</button>
+    ${V.msg ? `<p class="sub">${esc(V.msg)}</p>` : ""}
+    ${list.length ? `<div>${list.map((x, i) => x.ask ? `<div class="entry"><div><b>“${esc(x.ask)}”</b><small>Not in your recent foods or the food list.</small></div><button class="linkbtn" data-act="vl-search" data-i="${i}" style="color:var(--scan);font-size:13px">Search</button></div>`
+      : `<div class="entry${x.on ? "" : " off"}"><label class="vlck"><input type="checkbox" data-vl="${i}" ${x.on ? "checked" : ""}><span><b>${esc(x.name)}</b><small>${esc(x.serv || "")} · ${Math.round(x.kcal*x.qty)} kcal · <i>${x.src}</i></small></span></label><div class="step"><button data-act="vl-q" data-i="${i}" data-d="-0.5" aria-label="Less">−</button><span>${x.qty}×</span><button data-act="vl-q" data-i="${i}" data-d="0.5" aria-label="More">+</button></div></div>`).join("")}</div>
+      ${miss.length && sampleFn && aiAllowed() ? `<button class="btn alt" data-act="vl-ai">${V.busy ? "Estimating…" : `Estimate ${miss.length === 1 ? "it" : "the rest"} with AI`}</button>` : miss.length && sampleFn && STANDALONE && CLOUD ? `<p class="sub" style="font-size:12px">AI estimates are off. Turn them on under "Log from a photo" in Add food, or search instead.</p>` : ""}
+      ${sel.length ? `<button class="btn" data-act="vl-add">Add ${sel.length} to ${V.meal.toLowerCase()} · ${k} kcal</button>` : ""}` : ""}
+    <p class="sub" style="font-size:11.5px">${SR ? "Your phone turns speech into text (Apple or Google may process the audio). " : ""}Foods are matched to what you've logged before first, on your phone.</p>`);
+}
+function vlStash(){ const t = $("#vl-text"); if (t && vl) vl.text = t.value; }
+function vlMic(){
+  if (vlRec){ try { vlRec.stop(); } catch(e){} return; }
+  vlStash(); const r = new SR(); r.lang = navigator.language || "en-CA"; r.interimResults = true; r.continuous = false; let base = vl.text ? vl.text + ", " : "";
+  r.onresult = ev => { let t = ""; for (const x of ev.results) t += x[0].transcript; vl.text = base + t; const ta = $("#vl-text"); if (ta) ta.value = vl.text; };
+  r.onerror = ev => { vlRec = null; vl.msg = ev.error === "not-allowed" ? "Microphone access is blocked. Allow it in settings, or use the keyboard mic." : "Didn't catch that. Try again, or type it."; vlDraw(); };
+  r.onend = () => { const was = !!vlRec; vlRec = null; if (was){ vl.items = vlParse(vl.text); vl.msg = vl.items.length ? "" : "Nothing recognised yet. Try naming each food."; vlDraw(); } };
+  try { r.start(); vlRec = r; vl.msg = ""; vlDraw(); } catch(e){ vl.msg = "The microphone could not start. Use the keyboard mic instead."; vlDraw(); }
+}
+async function vlAI(){
+  const miss = vl.items.filter(x => x.ask); if (!miss.length || vl.busy) return; vl.busy = true; vlDraw();
+  const prompt = 'You identify foods for a food log. Reply with only a JSON array, one object per distinct food or drink, shaped {"name": string, "grams": number, "kcal100": number, "p100": number, "c100": number, "f100": number}. grams is your best estimate of the amount described. kcal100, p100, c100 and f100 are per 100 g as prepared. List each food separately. If nothing is food, reply []. The foods: ' + miss.map(x => (x.qty !== 1 ? x.qty + " " : "") + x.ask).join("; ").slice(0, 600);
+  try { const res = await sampleFn.json(prompt, {modelTier:"quick"}), nn = (v, hi) => { v = +v; return isFinite(v) && v >= 0 ? Math.min(v, hi) : 0; };
+    const got = (Array.isArray(res) ? res : []).filter(x => x && x.name && isFinite(+x.kcal100)).slice(0, 10).map(x => { const g = Math.max(1, Math.round(nn(x.grams, 3000))); return {name:String(x.name).slice(0, 60), serv:g + " g", kcal:Math.round(nn(x.kcal100, 900)*g/100), p:r1(nn(x.p100, 100)*g/100), c:r1(nn(x.c100, 100)*g/100), f:r1(nn(x.f100, 100)*g/100), qty:1, src:"AI estimate", on:true}; });
+    vl.items = [...vl.items.filter(x => !x.ask), ...got]; vl.msg = got.length ? "Check the AI estimates before adding." : "The AI didn't recognise those. Search instead.";
+  } catch(e){ vl.msg = AI_COPY[e && e.code] || "The estimate did not come through. Try again."; }
+  vl.busy = false; vlDraw();
 }
 /* ---------- weekly wins: only goals actually reached ---------- */
 function weeklyWins(n){
@@ -2979,7 +3053,7 @@ function go(t){ if (tourS) tourEnd(); tab = TABS.includes(t) ? t : "home"; if (w
 
 /* ---------- sheets ---------- */
 function openSheet(html){ $("#panel").innerHTML = html; draftRestore($("#panel")); fillPhotos($("#panel")); $("#sheet").classList.add("open"); const f = $("#panel input, #panel textarea"); if (f && !("ontouchstart" in window)) f.focus(); }
-function closeSheet(){ clearInterval(wkTimer); wkTimer = null; if (chatOpen){ chatOpen = false; if (isTrainer() && threadUnsub){ threadUnsub(); threadUnsub = null; } } if (peMode === "coach" && pe){ pe = null; peMode = "me"; } stopScanner(); scanProduct = null; $("#sheet").classList.remove("open"); $("#panel").innerHTML = ""; aiItems = []; if (aiCtl) aiCtl.abort(); }
+function closeSheet(){ if (vlRec){ const r = vlRec; vlRec = null; try { r.abort(); } catch(e){} } clearInterval(wkTimer); wkTimer = null; if (chatOpen){ chatOpen = false; if (isTrainer() && threadUnsub){ threadUnsub(); threadUnsub = null; } } if (peMode === "coach" && pe){ pe = null; peMode = "me"; } stopScanner(); scanProduct = null; $("#sheet").classList.remove("open"); $("#panel").innerHTML = ""; aiItems = []; if (aiCtl) aiCtl.abort(); }
 const head = t => `<div class="hd"><h2>${t}</h2><button class="x" data-act="close" aria-label="Close">×</button></div>`;
 const fld = (id, label, val, attrs="", hint="") => `<label class="f">${label}<input id="${id}" type="number" inputmode="decimal" step="0.1" value="${val ?? ""}" ${attrs}>${hint ? `<small>${hint}</small>` : ""}</label>`;
 
@@ -3082,6 +3156,7 @@ function foodSheet(meal){
   openSheet(`${head("Add to " + meal.toLowerCase())}
     ${aiBlock()}
     ${productAddBox()}${STANDALONE ? `<button class="btn alt" data-act="meal-scan">Scan a barcode</button>` : ""}
+    <button class="btn alt" data-act="vl-open" data-meal="${meal}">🎙 Say what you ate</button>
     ${quickBlock(meal)}
     <label class="f">Search ${(FOODS.length + (Array.isArray(window.USDA) ? window.USDA.length : 0) + community.length + products.size).toLocaleString()} foods<input id="food-q" type="search" placeholder="roti, chicken breast, oatmeal…" autocomplete="off" style="font-size:16px"></label>
     <div class="list" id="food-list">${foodList("")}</div>
@@ -3248,6 +3323,15 @@ const actions = {
     const m = sheetMeal || "Dinner"; rcp = null; closeSheet(); addMany([{name:a[0], serv:a[1], kcal:a[2], p:a[3], c:a[4], f:a[5], qty:1}], m, `Saved ${a[0]} and logged a portion`); },
   "coach-yes"(el){ state.profile.tdeeAdj = Math.max(-700, Math.min(700, +el.dataset.adj || 0)); state.coachAt = today(); save(); render(); toast("New target set. The check-in looks again next week."); },
   "coach-no"(){ state.coachAt = today(); save(); render(); },
+  "vl-open"(el){ vlSheet(el.dataset.meal); },
+  "vl-meal"(el){ vlStash(); vl.meal = el.dataset.v; vlDraw(); },
+  "vl-mic"(){ vlMic(); },
+  "vl-go"(){ vlStash(); if (!vl.text.trim()){ vl.msg = "Say or type what you ate first."; return vlDraw(); } vl.items = vlParse(vl.text); vl.msg = vl.items.length ? "" : "Nothing recognised. Try naming each food, like “2 eggs and toast”."; vlDraw(); },
+  "vl-q"(el){ vlStash(); const x = vl.items[+el.dataset.i]; if (!x) return; x.qty = Math.max(0.5, Math.round((x.qty + +el.dataset.d)*10)/10); vlDraw(); },
+  "vl-ai"(){ vlStash(); vlAI(); },
+  "vl-search"(el){ const x = vl.items[+el.dataset.i]; const m = vl.meal; foodSheet(m); const q = $("#food-q"); if (q && x){ q.value = x.ask; q.dispatchEvent(new Event("input", {bubbles:true})); } },
+  "vl-add"(){ vlStash(); const sel = vl.items.filter(x => x.on && !x.ask); if (!sel.length) return; const m = vl.meal; vl = null; closeSheet(); addMany(sel, m, `Added ${sel.length} item${sel.length > 1 ? "s" : ""} to ${m.toLowerCase()}`); },
+  "quick-now"(el){ const e = lastQuick[+el.dataset.i]; if (e) addMany([e], mealNow(), `Added ${e.name} to ${mealNow().toLowerCase()}`); },
   quick(el){ const e = lastQuick[+el.dataset.i]; if (!e) return; const m = sheetMeal; closeSheet(); addMany([e], m, `Added ${e.name} to ${m.toLowerCase()}`); },
   "meal-add"(el){ const M = (state.meals || [])[+el.dataset.i]; if (!M) return; const m = sheetMeal; closeSheet(); addMany(M.items, m, `Added ${M.name} to ${m.toLowerCase()}`); },
   "meal-copy"(el){ const m = el.dataset.meal, y = (state.days[ymd(new Date(parseD(vd()).getTime() - 864e5))] || []).filter(e => e.meal === m); if (y.length) addMany(y, m, `Copied yesterday's ${m.toLowerCase()}`); },
@@ -3498,6 +3582,7 @@ document.addEventListener("input", e => {
   if (e.target.dataset && e.target.dataset.aiG != null){ const i = +e.target.dataset.aiG, x = aiItems[i]; if (!x) return; const v = parseFloat(e.target.value); x.g = isFinite(v) && v > 0 ? Math.min(v, 3000) : 0;
     $("#ai-k-"+i).textContent = `${Math.round(aiK(x))} kcal · P ${Math.round(x.p100*x.g/100)} C ${Math.round(x.c100*x.g/100)} F ${Math.round(x.f100*x.g/100)}`; $("#ai-addbtn").textContent = aiTotal(); return; } if (e.target.id === "food-q") $("#food-list").innerHTML = foodList(e.target.value); });
 document.addEventListener("change", e => {
+  if (e.target.dataset && e.target.dataset.vl != null && vl){ vlStash(); const x = vl.items[+e.target.dataset.vl]; if (x) x.on = e.target.checked; vlDraw(); return; }
   if (e.target.id === "pp-in" && e.target.files && e.target.files[0]){ ppAdd(e.target.files[0]); return; }
   if (e.target.id === "np-photo" && e.target.files && e.target.files[0]){ const box = $("#np-ph"); shrinkPhoto(e.target.files[0]).then(img => { npPhoto = img; if (box && img) box.insertAdjacentHTML("afterbegin", `<img src="${img}" alt="Your photo of the product">`); if (!img) toast("That photo could not be used. Try another."); }).catch(() => toast("That photo could not be used. Try another.")); return; }
   { const f = e.target.closest && e.target.closest("form[data-form]"); if (f && !NO_DRAFT.has(f.dataset.form)) draftSave(f); }
