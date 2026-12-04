@@ -194,6 +194,27 @@ async def main():
         ok("member gives a high five", "👏 1" in await text(m, "#ch-box"), await text(m, "#ch-box"))
         await m.click("[data-act=close]"); await m.click("[data-tab=home]"); await m.wait_for_timeout(1500)
         ok("challenge shows on member Home with rank", "December push" in await text(m, "#view") and " of 2" in await text(m, "#view"), "")
+        # Apple Health through the Shortcut: an unauthenticated PATCH, like the iPhone Shortcut sends
+        await m.click("[data-act=profile]"); await m.click("[data-act=hk-on]"); await m.wait_for_timeout(400); await shot(m, "m25_hk_guide")
+        key = await m.evaluate("state.hk.key"); url = await m.evaluate("hkShortcutUrl()")
+        ok("setup guide gives the Shortcut link with the private key", key in url and "firestore.googleapis.com" in url and len(key) == 32, url[:90])
+        today = await m.evaluate("today()"); before = await m.evaluate("dayBudget(today())")
+        body = json.dumps({"fields":{"t":{"stringValue":f"d={today};steps=12,345;kcal=812 kcal;ex=47 min;kg=185.4 lb;bf=0.243;rhr=58 count/min"}}}).encode()
+        def emu(method, data=None):
+            r = urllib.request.Request(f"http://127.0.0.1:8085/v1/projects/pixora-bca1f/databases/(default)/documents/apps/contour/hk/{key}", data=data, method=method, headers={"Content-Type":"application/json"})
+            try: return urllib.request.urlopen(r).status
+            except urllib.error.HTTPError as e: return e.code
+        ok("the Shortcut can post without signing in", emu("PATCH", body) == 200, "")
+        ok("nobody can read the inbox without signing in", emu("GET") == 403, "")
+        bad = json.dumps({"fields":{"t":{"stringValue":"x"},"evil":{"stringValue":"y"}}}).encode()
+        ok("the inbox refuses anything but the one text field", emu("PATCH", bad) == 403, "")
+        await m.click("[data-act=hk-check] >> nth=-1"); await m.wait_for_timeout(2500)
+        ok("app reads the numbers and empties the inbox", "Got it" in await text(m, "#hk-msg") and emu("GET") in (403, 404), await text(m, "#hk-msg"))
+        await m.click("[data-act=close]"); await m.click("[data-tab=home]"); await m.wait_for_timeout(800); hk = await text(m, "#view"); await shot(m, "m26_hk_home")
+        ok("Home shows Apple Health steps, energy and heart rate", "12,345" in hk and "812 kcal" in hk and "58 bpm" in hk and "24.3%" in hk, hk[:300])
+        ok("Health weight is read in kg but doesn't overwrite a weight typed today", abs(await m.evaluate("state.hkDays[today()].kg") - 84.1) < 0.2 and await m.evaluate("state.weights.find(x => x.d === today()).kg") == 85.2, await m.evaluate("JSON.stringify([state.hkDays[today()], state.weights.slice(-1)])"))
+        after = await m.evaluate("dayBudget(today())")
+        ok("watch calories above everyday movement count toward the food budget", await m.evaluate("hkExtra(today()) > 0 && actBurn(today()) >= hkExtra(today())"), await m.evaluate("JSON.stringify([hkExtra(today()), actBurn(today())])"))
         if await t.locator("#view .client").count():
             await t.click("#view .client >> nth=0"); await t.wait_for_timeout(4000); await shot(t, "t10_client_view")
             ok("trainer opens member's day read-only with coach actions", "Sam" in await text(t, "#view h1") and await t.locator(".vbar [data-act=co-plan]").count() > 0, await text(t, "#view h1"))

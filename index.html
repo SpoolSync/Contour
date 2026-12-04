@@ -408,6 +408,8 @@ nav.tabs [data-tab="progress"]{display:none}
 .board{display:flex;flex-direction:column;gap:8px}.brow{display:grid;grid-template-columns:24px 1fr auto auto;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:var(--bg)}.brow.me{outline:2px solid var(--accent)}
 .brow .rk{font-weight:700;color:var(--muted);text-align:center}.brow .bn{display:flex;flex-direction:column;gap:4px;min-width:0}.brow .bs{font-weight:700}.brow .bs small{font-weight:500;color:var(--muted)}
 .kd{border:0;background:var(--sunk);border-radius:999px;padding:6px 10px;font-size:13px;min-width:44px;color:var(--ink)}.kd.on{background:var(--accent);color:#fff}span.kd{background:none}
+.hkol{display:flex;flex-direction:column;gap:12px;padding-left:20px;margin:0}.hkol li b{display:block}.hkol li span{color:var(--muted);font-size:14px}
+.hkcode{font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all;user-select:all;-webkit-user-select:all;margin:6px 0}
 .linkbtn{border:0;background:none;color:var(--high);font-weight:600;font-size:12px;padding:0}
 </style>
 </head>
@@ -819,7 +821,7 @@ function noticeHtml(){
     <p>A plain summary of what Contour keeps about you, where it goes, and who can see it.</p>
     <h3>What is saved</h3><p>Your name, age, sex, height, weight, food log, water, workouts, body scans and measurements, and any allergies or health conditions you choose to add.</p>
     <h3>Where it is kept</h3><p>${cloud ? "On your phone, and in Pixora's cloud database, run on Google Firebase with the data stored in Toronto. That is what lets you log in on another device and keeps working offline." : claude ? "In this browser and in your Claude account, when this app can reach it." : "In this browser on this device only."}</p>
-    <h3>Who can see it</h3><ul><li>You.</li><li>A trainer, only if you share your profile with them. They can look but not change anything. Your health details are hidden from them unless you tick the box in Profile.</li>${cloud ? `<li>Nobody else. Your data is encrypted on your phone before it goes to the cloud, with a key protected by your Contour passcode. Pixora, who runs the database, sees only scrambled data and can't read it.</li>` : ""}<li>Foods you add with Share ticked are visible to everyone using Contour, without your name.</li><li>If you join a challenge, the people in it see the name you choose and your score. Nothing else from your log.</li></ul>
+    <h3>Who can see it</h3><ul><li>You.</li><li>A trainer, only if you share your profile with them. They can look but not change anything. Your health details are hidden from them unless you tick the box in Profile.</li>${cloud ? `<li>Nobody else. Your data is encrypted on your phone before it goes to the cloud, with a key protected by your Contour passcode. Pixora, who runs the database, sees only scrambled data and can't read it.</li>` : ""}<li>Foods you add with Share ticked are visible to everyone using Contour, without your name.</li><li>If you connect Apple Health, your Shortcut sends today's numbers (steps, active calories, exercise minutes, weight, body fat, resting heart rate) to a private inbox only your account knows. They wait there unencrypted until Contour next opens, then move into your encrypted log and the inbox is emptied.</li><li>If you join a challenge, the people in it see the name you choose and your score. Nothing else from your log.</li></ul>
     <h3>Photos</h3><ul>${claude ? `<li>Food photos, meal descriptions and body scan photos are sent to Claude to be read. They are not saved by this app.</li>` : `<li>Photo and description logging is off unless you turn it on. When it's on, the food photo or text you give it is sent to Google Gemini to recognise the food. On Google's free tier, people at Google may review them to improve its services. Keep faces and personal details out of food photos.</li><li>Body scan photos are measured on your phone and are never uploaded or saved.</li>`}</ul>
     <h3>Product checks</h3><p>Only the barcode number is sent to Open Food Facts, a free public food database. Its data comes from volunteers and can be missing or wrong. If you have an allergy, always read the pack.</p>
     <h3>Not medical advice</h3><p>Contour is for adults and gives general fitness guidance. Calorie targets, body fat and product verdicts are estimates. Talk to a doctor about any health condition before changing your diet or exercise.</p>
@@ -856,6 +858,7 @@ function viewHome(){
     <button class="tile" data-act="nav" data-v="focus"><label>Today's workout</label><span class="num" style="font-size:19px">${esc(day.t)}</span><span class="sub">${done ? "Done ✓" : esc(day.s)}</span></button>
     <button class="tile" data-act="nav" data-v="scan"><label>Body</label><span class="num">${sc && sc.bf != null ? sc.bf + "<small>% fat</small>" : "–"}</span><span class="sub">${sc ? "Last scan " + shortD(sc.d) : "No scan yet"}</span></button>
   </div>
+  ${hkHomeCard()}
   ${coachHomeCard()}
   ${ciHomeCard()}
   ${habitsCard()}
@@ -2188,7 +2191,7 @@ function badgesCard(){
 /* ---------- exercise log: calories burned, partly added back to the day's budget ---------- */
 const ACTS_MET = [["Walking",3.5],["Brisk walk",4.3],["Running",9.8],["Cycling",7.5],["Swimming",7],["Strength training",5],["HIIT",8],["Yoga or stretching",2.5],["Dancing",5],["Hiking",6],["Sports",6],["Stairs",8],["Housework or gardening",3.3]];
 const eatBack = () => state.eatBack == null ? 0.5 : +state.eatBack;
-const actBurn = d => (state.acts && state.acts[d] || []).reduce((a, x) => a + (x.kcal || 0), 0);
+const actBurn = d => Math.max((state.acts && state.acts[d] || []).reduce((a, x) => a + (x.kcal || 0), 0), typeof hkExtra === "function" ? hkExtra(d) : 0);
 const dayBudget = d => targets(state.profile, curKg()).kcal + Math.round(actBurn(d)*eatBack());
 function actKcal(met, min){ return Math.round(met*curKg()*min/60); }
 function actCard(){
@@ -2407,13 +2410,14 @@ async function loadClientSum(c){
     const wk = [...Array(7)].map((_, i) => daysAgo(i)), logged = wk.filter(d => (S.days[d] || []).length).length, work = wk.filter(d => S.done[d]).length;
     const W = S.weights || [], now = W[W.length-1], then = [...W].reverse().find(x => x.d <= daysAgo(14)) || W[0];
     const lastLog = Object.keys(S.days).filter(d => (S.days[d] || []).length).sort().pop() || "";
+    const stv = wk.map(d => ((S.hkDays || {})[d] || {}).steps).filter(x => x != null), steps = stv.length ? Math.round(stv.reduce((a, b) => a + b, 0)/stv.length) : null;
     const g = await fdb.doc(`${APP}/grants/${c.cid}_${cuser.uid}`).get(), pu = g.exists ? (g.data() || {}).planUsed : null;
     let pl = null; try { const pd = await fdb.doc(`${APP}/plans/${gidOf(c.cid, cuser.uid)}`).get(); if (pd.exists) pl = pd.data().at; } catch(e){}
     let un = 0, cis = []; try { const ms = await fdb.collection(`${APP}/threads/${gidOf(c.cid, cuser.uid)}/msgs`).limit(300).get(); const mine = [];
       ms.forEach(d => { const x = d.data(); if (x.from === c.cid && x.at > seenGet(gidOf(c.cid, cuser.uid))) un++; if (x.from === c.cid && x.at > Date.now() - 60*864e5) mine.push(x); });
       for (const x of mine.sort((a, b) => b.at - a.at).slice(0, 40)){ try { const o = await ContourVault.openJSON(key, x); if (o && o.k === "ci" && o.ci) cis.push({at:+x.at, ci:o.ci}); } catch(e){} } } catch(e){}
     const ci = cis[0] ? {...cis[0], seen:cis[0].at <= seenGet("ci:" + gidOf(c.cid, cuser.uid))} : null;
-    clientSum[c.cid] = {t:Date.now(), logged, work, ts:S.ts, lastLog, kg:now ? now.kg : null, dkg:now && then && now !== then ? now.kg - then.kg : null, goal:S.profile.goalKg, plan:pl, planUsed:pu, un, ci, cis};
+    clientSum[c.cid] = {t:Date.now(), logged, work, ts:S.ts, lastLog, kg:now ? now.kg : null, dkg:now && then && now !== then ? now.kg - then.kg : null, goal:S.profile.goalKg, plan:pl, planUsed:pu, un, ci, cis, steps};
   } catch(e){ clientSum[c.cid] = {t:Date.now(), err:1}; }
   if (tab === "clients" && !viewing && !$("#sheet").classList.contains("open")) render();
 }
@@ -2421,7 +2425,7 @@ function clientCard(c){
   const S = clientSum[c.cid] || {}, days = S.lastLog ? Math.round((Date.now() - parseD(S.lastLog).getTime())/864e5) : null, att = S.err ? "" : (days == null || days >= 3 ? `Hasn't logged food ${days == null ? "yet" : `in ${days} days`}` : S.logged <= 3 ? "Logging is patchy this week" : "");
   if (!S.t || S.loading) loadClientSum(c);
   const note = ((ownState || state).tnotes || {})[c.cid];
-  return `<div class="ccard${att ? " att" : ""}"><button class="client" data-act="client-open" data-cid="${esc(c.cid)}"><span class="av" aria-hidden="true">${esc((c.name || "M")[0])}</span><span><b>${esc(c.name)}</b><small>${S.loading || !S.t ? "Loading…" : S.err ? "Couldn't load. Open to retry." : `${S.logged}/7 days logged · ${S.work} workout${S.work === 1 ? "" : "s"}${S.dkg != null ? ` · ${S.dkg <= 0 ? "−" : "+"}${showWt(Math.abs(S.dkg))} ${wtU()} in 2 wks` : ""}`}</small>${att ? `<small class="warn">${att}</small>` : ""}${note ? `<small class="cnote">${esc(note.slice(0, 80))}</small>` : ""}</span><small style="color:var(--scan);font-weight:600">View day ›</small></button>
+  return `<div class="ccard${att ? " att" : ""}"><button class="client" data-act="client-open" data-cid="${esc(c.cid)}"><span class="av" aria-hidden="true">${esc((c.name || "M")[0])}</span><span><b>${esc(c.name)}</b><small>${S.loading || !S.t ? "Loading…" : S.err ? "Couldn't load. Open to retry." : `${S.logged}/7 days logged · ${S.work} workout${S.work === 1 ? "" : "s"}${S.steps != null ? ` · ${(S.steps/1000).toFixed(1)}k steps/day` : ""}${S.dkg != null ? ` · ${S.dkg <= 0 ? "−" : "+"}${showWt(Math.abs(S.dkg))} ${wtU()} in 2 wks` : ""}`}</small>${att ? `<small class="warn">${att}</small>` : ""}${note ? `<small class="cnote">${esc(note.slice(0, 80))}</small>` : ""}</span><small style="color:var(--scan);font-weight:600">View day ›</small></button>
     <div class="cacts"><button class="pillbtn alt" data-act="co-chat" data-cid="${esc(c.cid)}">Message${S.un ? ` · ${S.un}` : ""}</button><button class="pillbtn alt" data-act="co-plan" data-cid="${esc(c.cid)}">${S.plan ? "Edit plan" : "Send a plan"}</button><button class="pillbtn alt" data-act="co-notes" data-cid="${esc(c.cid)}">Notes</button>
     ${S.plan ? `<small class="sub">${S.planUsed === S.plan ? "Plan in use" : "Plan sent, not started"}</small>` : ""}</div></div>`;
 }
@@ -2677,7 +2681,7 @@ const HB_AUTO = {
 const HB_PRESETS = ["8 hours of sleep","10,000 steps","No sugary drinks","Vegetables with 2 meals","Stretch for 10 minutes","No eating after 9 pm","Take my vitamins","Read food labels"];
 function hbList(){
   const H = state.habits || {on:["log","water","move"], custom:[]}, L = [];
-  for (const k of H.on || []) if (HB_AUTO[k]) L.push({id:k, name:HB_AUTO[k].name, auto:true, hint:HB_AUTO[k].hint});
+  for (const k of H.on || []) if (HB_AUTO[k] && (!HB_AUTO[k].needs || hkKey() || viewing)) L.push({id:k, name:HB_AUTO[k].name, auto:true, hint:HB_AUTO[k].hint});
   for (const c of H.custom || []) L.push({id:c.id, name:c.name});
   const P = !viewing && coachPlan && !coachPlan.err ? coachPlan : null;
   for (const n of (P && Array.isArray(P.habits) ? P.habits : (viewing ? [] : state.coachHabits || [])).slice(0, 6)) L.push({id:"c:" + String(n).toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 30), name:String(n).slice(0, 60), coach:true});
@@ -2708,7 +2712,7 @@ function hbMilestone(){
 function hbEditSheet(){
   const H = state.habits || {on:["log","water","move"], custom:[]};
   openSheet(`${head("Your habits")}<p class="sub">Small things you do every day. Ticks build a streak; a missed day starts it again. Workout rest days don't break the move streak.</p>
-    <h2 style="font-size:16px">Tick themselves</h2><div class="chips">${Object.entries(HB_AUTO).map(([k, x]) => `<label class="chip ck"><input type="checkbox" data-hbon value="${k}" ${(H.on || []).includes(k) ? "checked" : ""}>${esc(x.name)}</label>`).join("")}</div>
+    <h2 style="font-size:16px">Tick themselves</h2><div class="chips">${Object.entries(HB_AUTO).filter(([, x]) => !x.needs || hkKey()).map(([k, x]) => `<label class="chip ck"><input type="checkbox" data-hbon value="${k}" ${(H.on || []).includes(k) ? "checked" : ""}>${esc(x.name)}</label>`).join("")}</div>
     <h2 style="font-size:16px">You tick</h2><div>${(H.custom || []).map(c => `<div class="entry"><div><b>${esc(c.name)}</b></div><button class="linkbtn" data-act="hb-del" data-id="${esc(c.id)}" style="color:var(--high)">Remove</button></div>`).join("") || `<p class="sub">None yet.</p>`}</div>
     <div class="chips">${HB_PRESETS.filter(p => !(H.custom || []).some(c => c.name === p)).map(p => `<button class="chip" data-act="hb-addp" data-v="${esc(p)}">+ ${esc(p)}</button>`).join("")}</div>
     <div class="row"><label class="f" style="flex:1">Your own<input id="hb-new" type="text" maxlength="60" placeholder="Walk after dinner"></label><button class="btn alt" data-act="hb-add" style="width:auto;align-self:flex-end">Add</button></div>
@@ -2729,7 +2733,7 @@ function ciStats(){
   const days = [...Array(7)].map((_, i) => daysAgo(i)), logged = days.filter(d => (state.days[d] || []).length), tg = targets(state.profile, curKg());
   const kc = logged.length ? Math.round(logged.reduce((a, d) => a + dayTotals(d).kcal, 0)/logged.length) : null, pr = logged.length ? Math.round(logged.reduce((a, d) => a + dayTotals(d).p, 0)/logged.length) : null;
   const W = state.weights, now = W[W.length-1], then = [...W].reverse().find(x => x.d <= daysAgo(7));
-  return {logged:logged.length, work:days.filter(d => state.done[d]).length, kcal:kc, p:pr, tk:tg.kcal, tp:tg.p, water:days.filter(d => (state.water[d] || 0) >= WATER_GOAL).length, dkg:now && then ? Math.round((now.kg - then.kg)*10)/10 : null};
+  return {logged:logged.length, work:days.filter(d => state.done[d]).length, kcal:kc, p:pr, tk:tg.kcal, tp:tg.p, water:days.filter(d => (state.water[d] || 0) >= WATER_GOAL).length, steps:(() => { const v = days.map(d => (hkDay(d) || {}).steps).filter(x => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0)/v.length) : null; })(), dkg:now && then ? Math.round((now.kg - then.kg)*10)/10 : null};
 }
 function ciHomeCard(){
   const D = ciDue(); if (!D) return ""; const n = firstN(state.share.name);
@@ -2760,7 +2764,7 @@ function ciHtml(ci, mine){
   return `<div class="cibox"><b>Weekly check-in</b>${ci.kg ? `<span class="sub">Weight ${showWt(ci.kg)} ${wtU()}${S.dkg != null ? ` (${S.dkg > 0 ? "+" : S.dkg < 0 ? "−" : "±"}${showWt(Math.abs(S.dkg))} this week)` : ""}</span>` : ""}
     <div class="chips">${["energy","sleep","hunger","stress"].filter(k => r[k]).map(k => `<span class="pill st-${cls(k, r[k])}">${k[0].toUpperCase() + k.slice(1)} ${r[k]}/5</span>`).join("")}${ci.adh ? `<span class="pill">${esc(ci.adh)}</span>` : ""}</div>
     ${ci.win ? `<p><b>Best:</b> ${esc(ci.win)}</p>` : ""}${ci.hard ? `<p><b>Hardest:</b> ${esc(ci.hard)}</p>` : ""}${(ci.qa || []).map(x => `<p><b>${esc(x[0])}</b> ${esc(x[1])}</p>`).join("")}${ci.note ? `<p>${esc(ci.note)}</p>` : ""}
-    <small class="sub">${S.logged}/7 days logged · ${S.work} workouts${S.kcal ? ` · avg ${S.kcal} of ${S.tk} kcal` : ""}${S.p ? ` · protein ${S.p} of ${S.tp} g` : ""}</small></div>`;
+    <small class="sub">${S.logged}/7 days logged · ${S.work} workouts${S.steps ? ` · ${S.steps.toLocaleString()} steps a day` : ""}${S.kcal ? ` · avg ${S.kcal} of ${S.tk} kcal` : ""}${S.p ? ` · protein ${S.p} of ${S.tp} g` : ""}</small></div>`;
 }
 async function ciSend(){
   const c = (ciDue() || {c:ciConf() || {qs:[]}}).c, d = ciDraft || {r:{}}, v = id => (($("#" + id) || {}).value || "").trim(), err = $("#ci-err");
@@ -2913,6 +2917,90 @@ async function chJoin(id){
   chSheet(id); toast("You're in.");
 }
 
+
+/* ---------- Apple Health, through a Shortcut on the phone: the Shortcut posts today's numbers to a private inbox, Contour reads and clears it ---------- */
+// A web app can't read Apple Health directly, so the free Shortcuts app does it. The inbox id is a random 32-character key
+// only this account knows; the numbers wait there in plain form until Contour opens, copies them into the encrypted log, and deletes the inbox.
+const HK_FIELDS = {steps:"Steps", kcal:"Active energy", ex:"Exercise minutes", kg:"Weight", bf:"Body fat", rhr:"Resting heart rate", sleep:"Sleep"};
+const hkKey = () => (state.hk && state.hk.key) || "";
+const hkDay = d => (state.hkDays || {})[d] || null;
+function hkNum(v){ const m = /-?\d[\d,]*(?:\.\d+)?/.exec(String(v || "").replace(/(\d),(?=\d{3}\b)/g, "$1")); return m ? parseFloat(m[0].replace(/,/g, "")) : null; }
+function hkParse(t){
+  const out = {}; for (const part of String(t || "").split(/[;\n]/)){ const i = part.indexOf("="); if (i < 0) continue; out[part.slice(0, i).trim().toLowerCase()] = part.slice(i + 1).trim(); }
+  const r = {}; let d = out.d || "";
+  const dm = /(\d{4})-(\d{2})-(\d{2})/.exec(d); r.d = dm ? dm[0] : today();
+  const n = k => hkNum(out[k]);
+  const st = n("steps"); if (st != null && st >= 0 && st < 200000) r.steps = Math.round(st);
+  const kc = n("kcal"); if (kc != null && kc >= 0 && kc < 15000) r.kcal = Math.round(/kj/i.test(out.kcal) ? kc/4.184 : kc);
+  const ex = n("ex"); if (ex != null && ex >= 0 && ex < 1440) r.ex = Math.round(/h(ou)?r/i.test(out.ex) ? ex*60 : ex);
+  let kg = n("kg"); if (kg != null && kg > 0){ if (/lb/i.test(out.kg) || (!/kg/i.test(out.kg) && imp())) kg = kg/2.20462; if (kg >= 25 && kg <= 400) r.kg = Math.round(kg*10)/10; }
+  let bf = n("bf"); if (bf != null && bf > 0){ if (bf < 1) bf = bf*100; if (bf >= 2 && bf <= 70) r.bf = Math.round(bf*10)/10; }
+  const hr = n("rhr"); if (hr != null && hr >= 25 && hr <= 200) r.rhr = Math.round(hr);
+  let sl = n("sleep"); if (sl != null && sl > 0){ if (/min/i.test(out.sleep) || sl > 24) sl = sl/60; if (sl <= 16) r.sleep = Math.round(sl*10)/10; }
+  return r;
+}
+function hkApply(r){
+  if (!r || !r.d || r.d > today() || r.d < daysAgo(30)) return false;
+  const H = (state.hkDays ||= {}), cur = H[r.d] || {}; const keys = Object.keys(HK_FIELDS).filter(k => r[k] != null); if (!keys.length) return false;
+  H[r.d] = {...cur, ...Object.fromEntries(keys.map(k => [k, r[k]])), at:Date.now()};
+  // Weight from a smart scale or the Health app goes into the weight log, unless that day already has one you typed.
+  if (r.kg){ const W = state.weights, i = W.findIndex(x => x.d === r.d); if (i < 0){ W.push({d:r.d, kg:r.kg, src:"health"}); W.sort((a, b) => a.d < b.d ? -1 : 1); } else if (W[i].src === "health") W[i].kg = r.kg; }
+  for (const d of Object.keys(H)) if (d < daysAgo(120)) delete H[d];
+  return true;
+}
+let hkPolled = 0, hkBusy = false;
+async function hkPoll(force){
+  if (!CLOUD || !fdb || !cuser || viewing || state.demo || !hkKey() || hkBusy || offline()) return;
+  if (!force && Date.now() - hkPolled < 60e3) return; hkPolled = Date.now(); hkBusy = true;
+  try { const ref = fdb.doc(`${APP}/hk/${hkKey()}`), d = await Promise.race([ref.get({source:"server"}), late(10000)]);
+    if (d.exists){ const r = hkParse((d.data() || {}).t); const ok = hkApply(r); state.hk.last = Date.now(); state.hk.lastOk = ok; save(); ref.delete().catch(() => {});
+      if (ok && !$("#sheet").classList.contains("open")) render(); else if ($("#hk-box")) $("#hk-box").outerHTML = hkBox(); }
+  } catch(e){} finally { hkBusy = false; }
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") hkPoll(true); });
+setInterval(() => hkPoll(), 5*60e3);
+// Calories from your watch: your activity level already counts everyday movement, so only what it records above that is added.
+function hkExtra(d){
+  const h = hkDay(d); if (!h || !h.kcal) return 0; const p = state.profile; if (!p || !p.height) return 0;
+  const kg = curKg(), bmr = 10*kg + 6.25*p.height - 5*p.age + (p.sex === "f" ? -161 : 5), base = Math.max(0, bmr*((+p.activity || 1.375) - 1.1));
+  return Math.max(0, Math.round(h.kcal - base));
+}
+const hkShortcutUrl = () => `https://firestore.googleapis.com/v1/projects/${(window.PIXORA_CLOUD || {}).projectId || "pixora-bca1f"}/databases/(default)/documents/apps/contour/hk/${hkKey()}?key=${(window.PIXORA_CLOUD || {}).apiKey || ""}`;
+const HK_TEMPLATE = `{"fields":{"t":{"stringValue":"d=DATE;steps=STEPS;kcal=ENERGY;ex=EXERCISE;kg=WEIGHT;bf=BODYFAT;rhr=RESTINGHR"}}}`;
+function hkBox(){
+  if (!CLOUD || state.demo || isTrainer()) return "";
+  const H = state.hk || {}, last = H.last ? new Date(H.last).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"}) : "", t = hkDay(today());
+  if (!H.key) return `<div class="owner" id="hk-box"><div><h2>Apple Health and Apple Watch</h2><p class="sub">Bring in your steps, active calories, exercise minutes, weight, body fat and resting heart rate. iPhone doesn't let web apps read Health directly, so a free Shortcut on your phone sends today's numbers to Contour. You set it up once, about 10 minutes.</p></div><button type="button" class="btn" data-act="hk-on">Set it up</button></div>`;
+  return `<div class="owner" id="hk-box"><div class="row between"><h2>Apple Health</h2><span class="pill st-${H.last ? "good" : "watch"}">${H.last ? "Connected" : "Waiting for first sync"}</span></div>
+    ${H.last ? `<p class="sub">Last sync ${esc(last)}.${t ? ` Today: ${[t.steps != null ? t.steps.toLocaleString() + " steps" : "", t.kcal != null ? t.kcal + " active kcal" : "", t.ex != null ? t.ex + " exercise min" : ""].filter(Boolean).join(", ")}.` : ""}</p>` : `<p class="sub">Run the Contour Health shortcut once. This box turns green when the numbers arrive.</p>`}
+    <button type="button" class="btn alt" data-act="hk-guide">Setup steps</button><button type="button" class="btn alt" data-act="hk-check">Check for new numbers</button>
+    <button type="button" class="linkbtn" data-act="hk-off" style="color:var(--high);font-size:13px;align-self:flex-start">Disconnect Apple Health</button></div>`;
+}
+function hkGuide(){
+  const steps = [
+    ["Open Shortcuts and start a new one", "On your iPhone open the Shortcuts app, tap +, and name it Contour Health."],
+    ["Today's steps", "Add the action Find Health Samples. Set Type to Steps and Start Date to Today. Then add Calculate Statistics and set it to Sum."],
+    ["Active energy and exercise", "Do the same twice more: Find Health Samples with Type Active Energy, then Calculate Statistics Sum; and Type Exercise Minutes (Apple Exercise Time on some phones), then Sum. Skip any you don't have."],
+    ["Weight, body fat, resting heart rate", "For each: Find Health Samples, set the Type, Sort by Start Date, Order Latest First, Limit 1. Skip any you don't track."],
+    ["Today's date", "Add Format Date. Set it to Current Date, Date Format Custom, and type yyyy-MM-dd."],
+    ["The message", "Add a Text action and paste the template below. Then tap each capital word (DATE, STEPS, ENERGY and so on), delete it, and insert the matching result from the steps above with the variable bar. Delete any part you skipped, including its label and semicolon."],
+    ["Send it", "Add Get Contents of URL. Paste the link below. Tap Show More: Method PATCH, add a header Content-Type with value application/json, Request Body File, and choose the Text from the last step."],
+    ["Run it, then make it automatic", "Tap ▶ once and allow Health access. Then go to Automation, tap +, choose Time of Day, pick 9:00 pm (add more times if you like), Daily, Run Immediately, and choose Contour Health. It runs quietly in the background."]
+  ];
+  openSheet(`${head("Connect Apple Health")}<p class="sub">Only today's numbers are sent, to a private inbox only your account knows. Contour moves them into your encrypted log the next time it opens and empties the inbox.</p>
+    <ol class="hkol">${steps.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join("")}</ol>
+    <div class="f">Text template<div class="idbox hkcode" id="hk-tpl">${esc(HK_TEMPLATE)}</div><button type="button" class="btn alt" data-act="hk-copy" data-v="tpl">Copy template</button></div>
+    <div class="f">Link for Get Contents of URL<div class="idbox hkcode" id="hk-url">${esc(hkShortcutUrl())}</div><button type="button" class="btn alt" data-act="hk-copy" data-v="url">Copy link</button></div>
+    <p class="note">Keep this link private: anyone who has it can send numbers into your inbox, though nobody can read your log with it. Disconnect and set up again to get a new one.</p>
+    <div class="err" id="hk-msg"></div><button class="btn" data-act="hk-check">I ran it. Check now</button>`);
+}
+function hkHomeCard(){
+  hkPoll(); if (viewing || state.demo || !hkKey()) return ""; const t = hkDay(today()); if (!t) return "";
+  const G = state.stepGoal || 10000, pct = t.steps != null ? Math.min(100, t.steps/G*100) : 0, x = hkExtra(today());
+  return `<section class="card"><div class="row between"><h2>From Apple Health</h2><span class="sub">${t.at ? new Date(t.at).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}) : ""}</span></div>
+    ${t.steps != null ? `<div><div class="row between"><b class="num" style="font-size:24px">${t.steps.toLocaleString()}<small class="sub" style="font-weight:500"> steps</small></b><span class="sub">goal ${G.toLocaleString()}</span></div><div class="bar" style="height:7px;margin-top:6px"><i style="width:${pct}%"></i></div></div>` : ""}
+    <div class="reads">${t.kcal != null ? `<div class="read"><span>Active energy</span><span class="v">${t.kcal} kcal${x && eatBack() ? `<span class="d">${Math.round(x*eatBack())} added to today's food budget</span>` : ""}</span></div>` : ""}${t.ex != null ? `<div class="read"><span>Exercise</span><span class="v">${t.ex} min</span></div>` : ""}${t.rhr != null ? `<div class="read"><span>Resting heart rate</span><span class="v">${t.rhr} bpm</span></div>` : ""}${t.bf != null ? `<div class="read"><span>Body fat</span><span class="v">${t.bf}%</span></div>` : ""}${t.sleep != null ? `<div class="read"><span>Sleep</span><span class="v">${t.sleep} h</span></div>` : ""}</div></section>`;
+}
 
 /* ---------- voice log: say what you ate; matched to your own recent foods first, AI only for the rest ---------- */
 let vl = null, vlRec = null;
@@ -3530,7 +3618,7 @@ function profileSheet(){
     <p class="sub">Your profile, scans and food log are private to you. This app is for adults and gives general fitness guidance, not medical advice. <button type="button" class="linkbtn" data-act="privacy" style="color:var(--scan);font-size:13.5px">Privacy and your data</button></p>
     <details><summary style="cursor:pointer;font-weight:600">Have an import code?</summary><label class="f" style="margin-top:8px">Paste it here<textarea id="imp-text" rows="3" style="background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;font-size:14px;color:var(--ink);width:100%" placeholder="CONTOUR1:…"></textarea></label><button type="button" class="btn alt" data-act="import" style="margin-top:8px">Import profile and scan</button><div class="err" id="imp-err"></div></details>
     <details class="links"><summary style="cursor:pointer;font-weight:600">Where the data comes from</summary><p class="sub">Exercises: <a href="https://github.com/yuhonas/free-exercise-db">free-exercise-db</a>, public domain. Foods: <a href="https://fdc.nal.usda.gov/">USDA FoodData Central, SR Legacy</a>, public domain, plus a short list of common dishes with approximate values and foods added by people using this app. BMI and waist lines: <a href="https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/healthy-weights/canadian-guidelines-body-weight-classification-adults/quick-reference-tool-professionals.html">Health Canada body weight classification</a> and the <a href="https://pubmed.ncbi.nlm.nih.gov/14726171/">WHO expert consultation on Asian populations</a>. Body fat: US Navy circumference method.</p></details>
-  </form>${state.demo && subtle ? `<button type="button" class="btn alt" data-act="be-trainer">I am a fitness trainer</button>` : ""}${shareBox()}${state.demo ? "" : `<div class="owner"><div><h2>Ideas or problems?</h2><p class="sub">Tell Sachin what would make Contour better or what went wrong. Nothing from your logs is sent.</p></div><button type="button" class="btn alt" data-act="feedback">Send feedback</button></div><div class="owner"><div><h2>Help and setup</h2><p class="sub">Walk through the setup questions again, or bring back the screen tips.</p></div><div class="grid2"><button type="button" class="btn alt" data-act="ob-redo">Redo setup</button><button type="button" class="btn alt" data-act="tips-reset">${state.toursOff ? "Turn tips on" : "Show tips again"}</button></div>${state.toursOff ? "" : `<button type="button" class="linkbtn" data-act="tips-off" style="color:var(--muted);font-size:13px;align-self:flex-start">Turn off screen tips</button>`}</div><div class="owner"><div><h2>Your data</h2><p class="sub">Download a copy of everything Contour keeps about you.</p></div><div class="grid2"><button type="button" class="btn alt" data-act="export" data-v="json">Export all (JSON)</button><button type="button" class="btn alt" data-act="export" data-v="csv">Food log (CSV)</button></div><div class="err" id="ex-msg" style="color:var(--muted)"></div>${CLOUD && cuser ? `<button type="button" class="linkbtn" data-act="del-open" style="color:var(--high);font-size:13.5px;align-self:flex-start">Delete my Contour data</button>` : ""}</div>`}${!isOwner && (CLOUD || (gateDoc && subtle)) ? `<button type="button" class="btn alt" data-act="logout">Log out${CLOUD && cuser ? " · " + esc(cuser.email || "") : ""}</button>` : ""}${ownerPanel()}`);
+  </form>${state.demo && subtle ? `<button type="button" class="btn alt" data-act="be-trainer">I am a fitness trainer</button>` : ""}${shareBox()}${hkBox()}${state.demo ? "" : `<div class="owner"><div><h2>Ideas or problems?</h2><p class="sub">Tell Sachin what would make Contour better or what went wrong. Nothing from your logs is sent.</p></div><button type="button" class="btn alt" data-act="feedback">Send feedback</button></div><div class="owner"><div><h2>Help and setup</h2><p class="sub">Walk through the setup questions again, or bring back the screen tips.</p></div><div class="grid2"><button type="button" class="btn alt" data-act="ob-redo">Redo setup</button><button type="button" class="btn alt" data-act="tips-reset">${state.toursOff ? "Turn tips on" : "Show tips again"}</button></div>${state.toursOff ? "" : `<button type="button" class="linkbtn" data-act="tips-off" style="color:var(--muted);font-size:13px;align-self:flex-start">Turn off screen tips</button>`}</div><div class="owner"><div><h2>Your data</h2><p class="sub">Download a copy of everything Contour keeps about you.</p></div><div class="grid2"><button type="button" class="btn alt" data-act="export" data-v="json">Export all (JSON)</button><button type="button" class="btn alt" data-act="export" data-v="csv">Food log (CSV)</button></div><div class="err" id="ex-msg" style="color:var(--muted)"></div>${CLOUD && cuser ? `<button type="button" class="linkbtn" data-act="del-open" style="color:var(--high);font-size:13.5px;align-self:flex-start">Delete my Contour data</button>` : ""}</div>`}${!isOwner && (CLOUD || (gateDoc && subtle)) ? `<button type="button" class="btn alt" data-act="logout">Log out${CLOUD && cuser ? " · " + esc(cuser.email || "") : ""}</button>` : ""}${ownerPanel()}`);
 }
 function scanSheet(){
   const l = state.demo ? null : state.scans[state.scans.length-1], v = k => l && l[k] != null ? showLen(l[k]) : "";
@@ -4051,6 +4139,19 @@ function confirmLeave(id){ if (chLeaveAsk[id] && Date.now() - chLeaveAsk[id] < 5
 { const cs = closeSheet; closeSheet = function(){ chStop(); return cs.apply(this, arguments); }; }
 { const ap = applyPlan; applyPlan = function(){ const r = ap.apply(this, arguments); if (coachPlan && !coachPlan.err) state.coachHabits = Array.isArray(coachPlan.habits) ? coachPlan.habits.slice(0, 6) : []; return r; }; }
 { const back = actions["co-plan-back"]; actions["co-plan-back"] = function(el, e){ habStash(); return back.call(this, el, e); }; }
+
+Object.assign(actions, {
+  "hk-on"(){ const a = new Uint8Array(32), A = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"; crypto.getRandomValues(a); state.hk = {key:[...a].map(x => A[x % A.length]).join(""), since:Date.now()}; save(); hkGuide(); },
+  "hk-guide"(){ hkGuide(); },
+  async "hk-check"(){ const m = $("#hk-msg"); if (m){ m.style.color = "var(--muted)"; m.textContent = "Checking…"; } const before = (state.hk || {}).last || 0; await hkPoll(true);
+    const got = ((state.hk || {}).last || 0) > before; if (m){ m.style.color = got ? "var(--good)" : "var(--muted)"; m.textContent = got ? "Got it. Your numbers are in." : "Nothing new yet. Run the shortcut, wait a few seconds, and check again."; }
+    if (got && !m){ toast("Apple Health numbers updated."); } else if (!m) toast(got ? "Apple Health numbers updated." : "Nothing new yet."); if ($("#hk-box")) $("#hk-box").outerHTML = hkBox(); },
+  async "hk-copy"(el){ const t = el.dataset.v === "url" ? hkShortcutUrl() : HK_TEMPLATE; try { await navigator.clipboard.writeText(t); toast("Copied."); } catch(e){ toast("Press and hold the box to copy it."); } },
+  "hk-off"(el){ if (el.dataset.sure !== "1"){ el.dataset.sure = "1"; el.textContent = "Tap again to disconnect"; return; } const k = hkKey(); if (k && fdb) fdb.doc(`${APP}/hk/${k}`).delete().catch(() => {}); delete state.hk; save(); if ($("#hk-box")) $("#hk-box").outerHTML = hkBox(); toast("Apple Health disconnected. You can delete the shortcut."); }
+});
+HB_AUTO.steps = {name:"Walk my step goal", hint:"Ticks itself from Apple Health steps", ok:d => ((hkDay(d) || {}).steps || 0) >= (state.stepGoal || 10000), needs:"hk"};
+CH_M.steps = ["Steps (Apple Health)","steps", d => (hkDay(d) || {}).steps || 0];
+{ const act = CH_M.active[2]; CH_M.active[2] = d => Math.max(act(d), (hkDay(d) || {}).ex || 0); }
 
 function logWeight(kg){ const t = today(), i = state.weights.findIndex(x => x.d === t); const e = {d:t, kg:r1(kg)}; if (i >= 0) state.weights[i] = e; else state.weights.push(e); }
 
