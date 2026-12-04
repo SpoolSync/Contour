@@ -395,6 +395,19 @@ nav.tabs [data-tab="progress"]{display:none}
 .vlck{display:flex;gap:10px;align-items:flex-start;flex:1}.vlck input{width:20px;height:20px;margin-top:2px;accent-color:var(--good)}
 .vlck small{display:block;color:var(--muted);font-size:12.5px}.entry.off{opacity:.5}
 .quickbar{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hscore{display:flex;gap:16px;align-items:center}.hscore svg{width:84px;height:84px;flex:none}.hscore .num{line-height:1}
+.hsparts{display:flex;flex-direction:column;gap:12px}.hsp{display:flex;flex-direction:column;gap:5px}.hsp .bar{height:7px}.hsp small{font-size:12.5px}
+.hl.adds li b{color:var(--ink)}.hl.adds li small{font-size:12.5px;line-height:1.4}
+.hbs{display:flex;flex-direction:column;gap:10px}.hb{display:flex;gap:10px;align-items:center}.hb>span:nth-child(2){flex:1;min-width:0}.hb small{display:block;color:var(--muted);font-size:12.5px}
+.hbtick{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);background:none;color:#fff;font-weight:700;flex:none;font-size:15px}.hb.on .hbtick{background:var(--good);border-color:var(--good)}.hbtick:disabled{opacity:1}
+.hbdots{display:flex;gap:3px}.hbdots i{width:7px;height:7px;border-radius:50%;background:var(--sunk)}.hbdots i.y{background:var(--good)}
+.hbfire{font-size:12px;font-weight:700;color:var(--watch);min-width:28px;text-align:right}.hbfire::before{content:"🔥"}
+.cibox{display:flex;flex-direction:column;gap:6px;background:var(--bg);border-radius:12px;padding:10px 12px}.cibox p{margin:0;font-size:14px}.msg .cibox{background:none;padding:0}
+.ciout{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.seg.rate button{min-width:0;flex:1}
+.board{display:flex;flex-direction:column;gap:8px}.brow{display:grid;grid-template-columns:24px 1fr auto auto;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:var(--bg)}.brow.me{outline:2px solid var(--accent)}
+.brow .rk{font-weight:700;color:var(--muted);text-align:center}.brow .bn{display:flex;flex-direction:column;gap:4px;min-width:0}.brow .bs{font-weight:700}.brow .bs small{font-weight:500;color:var(--muted)}
+.kd{border:0;background:var(--sunk);border-radius:999px;padding:6px 10px;font-size:13px;min-width:44px;color:var(--ink)}.kd.on{background:var(--accent);color:#fff}span.kd{background:none}
 .linkbtn{border:0;background:none;color:var(--high);font-weight:600;font-size:12px;padding:0}
 </style>
 </head>
@@ -806,7 +819,7 @@ function noticeHtml(){
     <p>A plain summary of what Contour keeps about you, where it goes, and who can see it.</p>
     <h3>What is saved</h3><p>Your name, age, sex, height, weight, food log, water, workouts, body scans and measurements, and any allergies or health conditions you choose to add.</p>
     <h3>Where it is kept</h3><p>${cloud ? "On your phone, and in Pixora's cloud database, run on Google Firebase with the data stored in Toronto. That is what lets you log in on another device and keeps working offline." : claude ? "In this browser and in your Claude account, when this app can reach it." : "In this browser on this device only."}</p>
-    <h3>Who can see it</h3><ul><li>You.</li><li>A trainer, only if you share your profile with them. They can look but not change anything. Your health details are hidden from them unless you tick the box in Profile.</li>${cloud ? `<li>Nobody else. Your data is encrypted on your phone before it goes to the cloud, with a key protected by your Contour passcode. Pixora, who runs the database, sees only scrambled data and can't read it.</li>` : ""}<li>Foods you add with Share ticked are visible to everyone using Contour, without your name.</li></ul>
+    <h3>Who can see it</h3><ul><li>You.</li><li>A trainer, only if you share your profile with them. They can look but not change anything. Your health details are hidden from them unless you tick the box in Profile.</li>${cloud ? `<li>Nobody else. Your data is encrypted on your phone before it goes to the cloud, with a key protected by your Contour passcode. Pixora, who runs the database, sees only scrambled data and can't read it.</li>` : ""}<li>Foods you add with Share ticked are visible to everyone using Contour, without your name.</li><li>If you join a challenge, the people in it see the name you choose and your score. Nothing else from your log.</li></ul>
     <h3>Photos</h3><ul>${claude ? `<li>Food photos, meal descriptions and body scan photos are sent to Claude to be read. They are not saved by this app.</li>` : `<li>Photo and description logging is off unless you turn it on. When it's on, the food photo or text you give it is sent to Google Gemini to recognise the food. On Google's free tier, people at Google may review them to improve its services. Keep faces and personal details out of food photos.</li><li>Body scan photos are measured on your phone and are never uploaded or saved.</li>`}</ul>
     <h3>Product checks</h3><p>Only the barcode number is sent to Open Food Facts, a free public food database. Its data comes from volunteers and can be missing or wrong. If you have an allergy, always read the pack.</p>
     <h3>Not medical advice</h3><p>Contour is for adults and gives general fitness guidance. Calorie targets, body fat and product verdicts are estimates. Talk to a doctor about any health condition before changing your diet or exercise.</p>
@@ -844,6 +857,9 @@ function viewHome(){
     <button class="tile" data-act="nav" data-v="scan"><label>Body</label><span class="num">${sc && sc.bf != null ? sc.bf + "<small>% fat</small>" : "–"}</span><span class="sub">${sc ? "Last scan " + shortD(sc.d) : "No scan yet"}</span></button>
   </div>
   ${coachHomeCard()}
+  ${ciHomeCard()}
+  ${habitsCard()}
+  ${chHomeCard()}
   ${coachCard()}
   ${checkCard()}
   ${startCard()}
@@ -1054,6 +1070,7 @@ function viewFocus(){
     ${state.focus.length ? "" : `<p class="sub">Nothing selected yet. The plan below defaults to belly.</p>`}
     <div class="err" id="pickerr"></div>
   </section>
+  ${recoveryCard()}
   <p class="note"><b>What this plan can and cannot do.</b> Training an area builds and firms the muscle there. Fat comes off the whole body through a calorie deficit, and your genetics decide the order. So the plan pairs targeted strength with cardio and the calorie target on Today.</p>
   <section class="card"><div class="row between"><h2>This week</h2><span class="sub">${wd.filter(d => state.done[d]).length} of 6 sessions done</span></div>
     <div class="week">${DOW.map((n,i) => `<div class="${i===ti?"now":""} ${state.done[wd[i]]?"ok":""}">${n}<i>${state.done[wd[i]] ? "✓" : parseD(wd[i]).getDate()}</i></div>`).join("")}</div>
@@ -1560,7 +1577,9 @@ function cloudViewClients(){
   const order = [...clients].sort((a, b) => { const A = clientSum[a.cid] || {}, B = clientSum[b.cid] || {}; return (B.un || 0) - (A.un || 0) || ((A.logged ?? 9) - (B.logged ?? 9)) || a.name.localeCompare(b.name); });
   return `${trainerVerifyCard()}<div><h1>Your clients</h1><p class="sub">${clients.length ? `${clients.length} member${clients.length > 1 ? "s share" : " shares"} with you.` : "Nobody has shared with you yet."}</p></div>
   ${clients.length ? `<div class="tstats"><div><b>${active}</b><small>logging well this week</small></div><div><b>${att}</b><small>need a check-in</small></div><div><b>${un}</b><small>unread messages</small></div></div>
-  <section class="card"><h2>Clients</h2><div>${order.map(clientCard).join("")}</div></section>` : ""}
+  <section class="card"><h2>Clients</h2><div>${order.map(clientCard).join("")}</div></section>
+  ${ciTrainerCard()}
+  ${chHomeCard()}<button class="btn alt" data-act="ch-new">Run a challenge for your clients</button>` : ""}
   ${!(state.tcard && state.tcard.listed) ? `<section class="card coach"><h2>Get found by members</h2><p class="sub">Set up your trainer card so members can find you when they search: first name, city, experience and what you help with. Your email stays private.</p><button class="btn" data-act="profile">Set up my card</button></section>` : ""}
   <section class="card"><div><h2>How members share with you</h2><p class="sub">They find your card under Find a trainer${state.tcard && state.tcard.listed ? "" : " (once you list it)"}, or type your email in Profile:</p></div>
     <div class="idbox" style="font-size:14px">${esc((cuser && cuser.email) || "")}</div>
@@ -1751,13 +1770,13 @@ function prodFromDoc(x){
   if (!x || typeof x.code !== "string" || !/^\d{6,14}$/.test(x.code) || typeof x.name !== "string") return null; const N = x.nut || {}, L = a => (Array.isArray(a) ? a : []).map(String).slice(0, 20);
   const nut = {kcal:numOrNull(N.kcal), p:numOrNull(N.p), c:numOrNull(N.c), f:numOrNull(N.f), sugars:numOrNull(N.sugars), sat:numOrNull(N.sat), salt:numOrNull(N.salt), fiber:numOrNull(N.fiber)};
   return {code:x.code, name:x.name.slice(0, 80), brand:String(x.brand || "").slice(0, 60), nut, levels:levelsOf(nut, x.levels), grade:/^[a-e]$/.test(x.grade || "") ? x.grade : null, nova:[1,2,3,4].includes(+x.nova) ? +x.nova : null,
-    additives:Math.max(0, Math.min(99, +x.additives || 0)), allergens:L(x.allergens), traces:L(x.traces), ingredients:String(x.ingredients || "").slice(0, 5000), serving:String(x.serving || "").slice(0, 40), servingG:Math.max(1, Math.min(2000, Math.round(+x.servingG || 100))), src:x.src === "user" ? "user" : "off", by:String(x.by || ""), at:+x.at || 0, image:offImg(x.image), thumb:offImg(x.thumb)};
+    additives:Math.max(0, Math.min(99, +x.additives || 0)), allergens:L(x.allergens), traces:L(x.traces), ingredients:String(x.ingredients || "").slice(0, 5000), serving:String(x.serving || "").slice(0, 40), servingG:Math.max(1, Math.min(2000, Math.round(+x.servingG || 100))), src:x.src === "user" ? "user" : "off", by:String(x.by || ""), at:+x.at || 0, image:offImg(x.image), thumb:offImg(x.thumb), adds:Array.isArray(x.adds) ? x.adds.map(String).filter(a => /^e\d{3,4}[a-z]?$/.test(a)).slice(0, 40) : undefined, cat:typeof x.cat === "string" ? x.cat.slice(0, 200) : ""};
 }
 function prodToDoc(pr, src){
   const n = pr.nut, z = v => v == null ? null : Math.round(v*100)/100;
   return {code:pr.code, name:pr.name.slice(0, 80), brand:(pr.brand || "").slice(0, 60), nameLower:((pr.brand ? pr.brand + " " : "") + pr.name).toLowerCase().slice(0, 140), serving:(pr.serving || "").slice(0, 40), servingG:pr.servingG || 100,
     nut:{kcal:z(n.kcal), p:z(n.p), c:z(n.c), f:z(n.f), sugars:z(n.sugars), sat:z(n.sat), salt:z(n.salt), fiber:z(n.fiber)}, levels:pr.levels || null, grade:pr.grade || null, nova:pr.nova || null, additives:pr.additives || 0,
-    allergens:(pr.allergens || []).slice(0, 20), traces:(pr.traces || []).slice(0, 20), ingredients:(pr.ingredients || "").slice(0, 5000), image:offImg(pr.image), thumb:offImg(pr.thumb), src, by:cuser ? cuser.uid : "", at:Date.now()};
+    allergens:(pr.allergens || []).slice(0, 20), traces:(pr.traces || []).slice(0, 20), ingredients:(pr.ingredients || "").slice(0, 5000), image:offImg(pr.image), thumb:offImg(pr.thumb), src, by:cuser ? cuser.uid : "", at:Date.now(), ...(Array.isArray(pr.adds) ? {adds:pr.adds.slice(0, 40)} : {}), ...(pr.cat ? {cat:String(pr.cat).slice(0, 200)} : {})};
 }
 function cloudProducts(){
   if (prodUnsub || !fdb) return;
@@ -1768,7 +1787,8 @@ function cloudProducts(){
 }
 async function saveProduct(pr, src){
   if (CLOUD && fdb && cuser){ const doc = prodToDoc(pr, src); products.set(pr.code, prodFromDoc(doc));
-    const w = fdb.doc(`${APP}/products/${pr.code}`).set(doc); // queued while offline, sent when back
+    // Older rules don't know adds/cat yet: if the write is refused, save it without them.
+    const ref = fdb.doc(`${APP}/products/${pr.code}`), w = ref.set(doc).catch(e => { if (e && e.code === "permission-denied" && (doc.adds || doc.cat)){ const {adds, cat, ...rest} = doc; return ref.set(rest); } throw e; }); // queued while offline, sent when back
     return Promise.race([w, new Promise(r => setTimeout(r, 5000))]).then(() => true, () => false); }
   state.myProducts = [prodToDoc(pr, src), ...(state.myProducts || []).filter(x => x.code !== pr.code)].slice(0, 300); save(); return true;
 }
@@ -1811,7 +1831,7 @@ const loaded = {};
 const loadScript = src => loaded[src] || (loaded[src] = new Promise((res, rej) => { const el = document.createElement("script"); el.src = src; el.onload = res; el.onerror = () => { delete loaded[src]; rej({code:"load"}); }; document.head.appendChild(el); }));
 async function fetchProduct(code){
   code = String(code).replace(/\D/g, ""); if (code.length < 6 || code.length > 14) throw {code:"badcode"};
-  let r; try { r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?lc=en&fields=code,product_name,product_name_en,brands,serving_size,serving_quantity,nutriments,nutrient_levels,nutriscore_grade,nova_group,additives_tags,allergens_tags,traces_tags,ingredients_text_en,ingredients_text,image_front_url,image_front_small_url,image_url,image_small_url`); } catch(e){ throw {code:"offline"}; }
+  let r; try { r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?lc=en&fields=code,product_name,product_name_en,brands,serving_size,serving_quantity,nutriments,nutrient_levels,nutriscore_grade,nova_group,additives_tags,categories_tags,allergens_tags,traces_tags,ingredients_text_en,ingredients_text,image_front_url,image_front_small_url,image_url,image_small_url`); } catch(e){ throw {code:"offline"}; }
   if (r.status === 404) throw {code:"notfound"}; if (!r.ok) throw {code:"offline"};
   const d = await r.json(), p = d && d.product; if (!p || d.status === 0) throw {code:"notfound"};
   const n = p.nutriments || {}, num100 = k => { const v = +n[k + "_100g"]; return isFinite(v) && v >= 0 ? v : null; };
@@ -1822,7 +1842,7 @@ async function fetchProduct(code){
   const tags = a => (Array.isArray(a) ? a : []).map(t => String(t).replace(/^[a-z]{2}:/, ""));
   const sq = +p.serving_quantity;
   return {code, name:String(p.product_name_en || p.product_name || "Unnamed product").slice(0, 70), brand:String(p.brands || "").split(",")[0].trim().slice(0, 40), nut, levels, grade:/^[a-e]$/.test(p.nutriscore_grade || "") ? p.nutriscore_grade : null, nova:[1,2,3,4].includes(+p.nova_group) ? +p.nova_group : null,
-    additives:tags(p.additives_tags).length, allergens:tags(p.allergens_tags), traces:tags(p.traces_tags), ingredients:String(p.ingredients_text_en || p.ingredients_text || "").slice(0, 5000), image:offImg(p.image_front_url || p.image_url || ""), thumb:offImg(p.image_front_small_url || p.image_small_url || ""), serving:String(p.serving_size || "").slice(0, 30), servingG:isFinite(sq) && sq > 0 && sq < 2000 ? Math.round(sq) : 100};
+    additives:tags(p.additives_tags).length, adds:tags(p.additives_tags).filter(x => /^e\d{3,4}[a-z]?$/.test(x)).slice(0, 40), cat:catOf(p.categories_tags), allergens:tags(p.allergens_tags), traces:tags(p.traces_tags), ingredients:String(p.ingredients_text_en || p.ingredients_text || "").slice(0, 5000), image:offImg(p.image_front_url || p.image_url || ""), thumb:offImg(p.image_front_small_url || p.image_small_url || ""), serving:String(p.serving_size || "").slice(0, 30), servingG:isFinite(sq) && sq > 0 && sq < 2000 ? Math.round(sq) : 100};
 }
 function judge(pr, hh){
   hh = hh || {}; const F = [], A = hh.allergies || [], C = hh.conditions || [], L = pr.levels, n = pr.nut, g = (v, u = "g") => v == null ? "" : ` (${r1(v)} ${u} per 100 g)`;
@@ -1854,6 +1874,7 @@ function productCard(pr){
   return `<section class="card">${photoBox(pr)}<div class="row between" style="align-items:flex-start"><div><h2>${esc(pr.name)}</h2><p class="sub">${esc(pr.brand || "Brand not listed")} · ${esc(pr.code)}</p></div><span class="pill st-${J.verdict[0]}" style="white-space:nowrap">${J.verdict[1]}</span></div>
     ${J.flags.length ? `<ul class="hl">${J.flags.map(([s2, t]) => `<li class="st-${s2}"><span>${esc(t)}</span></li>`).join("")}</ul>` : `<p class="sub">Nothing stands out on the label data.</p>`}
     ${hh && ((hh.allergies || []).length || (hh.conditions || []).length) ? "" : `<p class="sub">Add allergies or health conditions in Profile to get flags that are personal to you.</p>`}</section>
+  ${gradeHtml(pr)}
   <section class="card"><h2>Per 100 g</h2><div class="lv">${cell("Calories", n.kcal, null, "kcal")}${cell("Sugar", n.sugars, pr.levels.sugars)}${cell("Saturated fat", n.sat, pr.levels.sat)}${cell("Salt", n.salt, pr.levels.salt)}${cell("Protein", n.p, null)}${cell("Fibre", n.fiber, null)}</div>
     <div class="reads">${pr.grade ? `<div class="read"><span>Nutri-Score</span><span class="v">${pr.grade.toUpperCase()}</span></div>` : ""}${pr.nova ? `<div class="read"><span>Processing (NOVA)</span><span class="v">${pr.nova} of 4</span></div>` : ""}<div class="read"><span>Additives listed</span><span class="v">${pr.additives}</span></div>${pr.allergens.length ? `<div class="read"><span>Allergens on label</span><span class="v">${esc(pr.allergens.join(", ").replace(/-/g, " "))}</span></div>` : ""}</div>
     ${ingredientsHtml(pr, true)}<p class="sub" style="font-size:12px">${srcLine(pr)}</p></section>
@@ -1868,14 +1889,14 @@ function viewCheck(){
     <div class="err" id="chk-msg" style="${chkBusy ? "color:var(--muted)" : ""}">${esc(chkBusy ? "Looking it up…" : chkMsg)}</div>
     ${chkNF && !chkBusy && !viewing ? `<p class="nfadd">Have the pack? <button class="linkbtn" data-act="np-open" data-code="${esc(chkNF)}" data-from="check">Add this product for everyone</button></p>` : ""}</section>
   ${chk ? productCard(chk) : ""}
-  ${rec.length ? `<section class="card"><h2>Recently checked</h2><div>${rec.map(x => `<button class="client" data-act="chk-recent" data-code="${esc(x.code)}"><span><b>${esc(x.name)}</b><small>${esc(x.brand || "")}</small></span><span class="pill st-${esc(x.st)}">${esc(x.v)}</span></button>`).join("")}</div></section>` : ""}
+  ${rec.length ? `<section class="card"><h2>Recently checked</h2><div>${rec.map(x => `<button class="client" data-act="chk-recent" data-code="${esc(x.code)}"><span><b>${esc(x.name)}</b><small>${esc(x.brand || "")}</small></span><span class="row" style="gap:6px">${x.hs != null ? `<span class="pill st-${x.hs >= 50 ? "good" : x.hs >= 25 ? "watch" : "high"}">${x.hs}</span>` : ""}<span class="pill st-${esc(x.st)}">${esc(x.v)}</span></span></button>`).join("")}</div></section>` : ""}
   <p class="note"><b>About these results.</b> Product data comes from Open Food Facts and from products Contour members add. It can be missing or out of date. Always read the pack if you have an allergy. This is general guidance, not medical advice.</p>`;
 }
 const CHK_COPY = {badcode:"That does not look like a barcode number.", notfound:"We could not find that product yet.", offline:"The product could not be looked up. Check your connection."};
 async function lookup(code){
   chkBusy = true; chkMsg = ""; if (tab === "check") render();
   chkNF = ""; try { chk = await getProduct(code); const J = judge(chk, state.profile.health);
-    if (!viewing && !state.demo){ state.checks = [{code:chk.code, name:chk.name, brand:chk.brand, v:J.verdict[1], st:J.verdict[0]}, ...(state.checks || []).filter(x => x.code !== chk.code)].slice(0, 12); save(); } }
+    if (!viewing && !state.demo){ enrichProduct(chk); state.checks = [{code:chk.code, name:chk.name, brand:chk.brand, v:J.verdict[1], st:J.verdict[0], hs:(healthScore(chk) || {}).s ?? null}, ...(state.checks || []).filter(x => x.code !== chk.code)].slice(0, 12); save(); } }
   catch(e){ chk = null; chkMsg = CHK_COPY[e && e.code] || CHK_COPY.offline; if (e && e.code === "notfound") chkNF = String(code).replace(/\D/g, ""); }
   chkBusy = false; if (tab === "check") render();
 }
@@ -1890,7 +1911,7 @@ function productAddBox(){
   if (pr.err) return `<div class="ai"><b>Barcode ${esc(pr.code || "")}</b><p class="sub">${esc(pr.err)}${pr.nf ? " Search the list below instead." : ""}</p>${pr.nf && !viewing ? `<p class="nfadd">Have the pack? <button class="linkbtn" data-act="np-open" data-code="${esc(pr.code)}" data-from="meal">Add this product for everyone</button></p>` : ""}</div>`;
   if (pr.nut.kcal == null) return `<div class="ai"><b>${esc(pr.name)}</b><p class="sub">This product has no nutrition numbers yet. Search the list instead.</p>${ingredientsHtml(pr, false)}</div>`;
   const J = judge(pr, state.profile.health);
-  return `<div class="ai">${photoBox(pr)}<div class="row between"><b>${esc(pr.name)}</b><span class="pill st-${J.verdict[0]}">${J.verdict[1]}</span></div><p class="sub">${esc(pr.brand || "")} · ${Math.round(pr.nut.kcal)} kcal per 100 g · ${srcLine(pr)}</p>${ingredientsHtml(pr, false)}
+  return `<div class="ai">${photoBox(pr)}<div class="row between"><b>${esc(pr.name)}</b><span class="row" style="gap:6px">${hsPill(pr)}<span class="pill st-${J.verdict[0]}">${J.verdict[1]}</span></span></div><p class="sub">${esc(pr.brand || "")} · ${Math.round(pr.nut.kcal)} kcal per 100 g · ${srcLine(pr)}</p>${ingredientsHtml(pr, false)}
     <div class="row"><label class="f" style="flex:1">Grams${pr.serving ? ` (a serving is ${esc(pr.serving)})` : ""}<input id="sp-g" type="number" inputmode="decimal" min="1" max="3000" value="${pr.servingG}"></label><button class="btn" data-act="sp-add" style="width:auto;align-self:flex-end">Add</button></div></div>`;
 }
 function addProduct(pr, grams){
@@ -2322,7 +2343,7 @@ function coachInit(reset){
   }, () => { planUnsub = null; });
   threadUnsub = fdb.collection(`${APP}/threads/${g}/msgs`).limit(300).onSnapshot(async sn => { thread = await openMsgs(sn, vkeys.dk); if (chatOpen) chatList(); else rerenderCoach(); }, () => {});
 }
-async function openMsgs(sn, key){ const out = []; for (const d of sn.docs){ const x = d.data() || {}; let t = ""; try { t = (await ContourVault.openJSON(key, x)).t; } catch(e){ t = "(could not be opened)"; } out.push({id:d.id, from:x.from, at:+x.at || 0, t:String(t || "")}); } return out.sort((a, b) => a.at - b.at); }
+async function openMsgs(sn, key){ const out = []; for (const d of sn.docs){ const x = d.data() || {}; let o = {}; try { o = await ContourVault.openJSON(key, x) || {}; } catch(e){ o = {t:"(could not be opened)"}; } out.push({id:d.id, from:x.from, at:+x.at || 0, t:String(o.t || ""), k:o.k || "", ci:o.k === "ci" ? o.ci : null, ch:o.k === "ch" ? o.ch : null}); } return out.sort((a, b) => a.at - b.at); }
 function rerenderCoach(){ if (["home","focus","today"].includes(tab) && !$("#sheet").classList.contains("open") && !viewing) render(); }
 const unread = () => thread.filter(m => m.from !== (cuser && cuser.uid) && m.at > seenGet(chatGid || (cuser && state.share ? gidOf(cuser.uid, state.share.uid) : ""))).length;
 function coachHomeCard(){
@@ -2339,7 +2360,7 @@ function coachPlanCard(){
   const T = P.targets || {}, mealsN = Object.values(P.meals || {}).reduce((a, L) => a + (L || []).length, 0);
   return `<section class="card coach"><div class="row between"><h2>${esc(P.title || "Plan from " + n)}</h2>${using ? `<span class="pill st-good">In use</span>` : ""}</div>
     ${P.note ? `<p style="white-space:pre-wrap;margin:0">${esc(P.note)}</p>` : ""}
-    <div class="reads">${T.kcal ? `<div class="read"><span>Daily calories</span><span class="v">${T.kcal}</span></div>` : ""}${T.p ? `<div class="read"><span>Protein</span><span class="v">${T.p} g</span></div>` : ""}${mealsN ? `<div class="read"><span>Planned meals</span><span class="v">${mealsN} items</span></div>` : ""}${P.week ? `<div class="read"><span>Workouts</span><span class="v">${P.week.filter(d => d.ex.length).length} days a week</span></div>` : ""}</div>
+    <div class="reads">${T.kcal ? `<div class="read"><span>Daily calories</span><span class="v">${T.kcal}</span></div>` : ""}${T.p ? `<div class="read"><span>Protein</span><span class="v">${T.p} g</span></div>` : ""}${mealsN ? `<div class="read"><span>Planned meals</span><span class="v">${mealsN} items</span></div>` : ""}${P.week ? `<div class="read"><span>Workouts</span><span class="v">${P.week.filter(d => d.ex.length).length} days a week</span></div>` : ""}${(P.habits || []).length ? `<div class="read"><span>Daily habits</span><span class="v">${P.habits.length}, on Home</span></div>` : ""}</div>
     <p class="sub" style="font-size:12px">Sent ${new Date(P.at).toLocaleDateString(undefined, {month:"short", day:"numeric"})} by ${esc(state.share.name)}.</p>
     ${using ? `<button class="btn alt" data-act="co-unapply">Stop using this plan</button>` : `<button class="btn" data-act="co-apply">Use this plan</button>`}${msgBtn}</section>`;
 }
@@ -2370,7 +2391,7 @@ async function chatSheet(cid){
 let chatKey = null;
 function chatList(){
   const L = $("#chat-list"); if (!L) return; const me = cuser.uid;
-  L.innerHTML = thread.length ? thread.map(m => `<div class="msg${m.from === me ? " me" : ""}"><p>${esc(m.t).replace(/\n/g, "<br>")}</p><small>${new Date(m.at).toLocaleString([], {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"})}</small></div>`).join("") : `<p class="sub">No messages yet. Say hello.</p>`;
+  L.innerHTML = thread.length ? thread.map(m => `<div class="msg${m.from === me ? " me" : ""}">${m.ci ? ciHtml(m.ci) : m.ch && /^[A-Za-z0-9]{20}$/.test(m.ch.id || "") ? `<p>Join my challenge: <b>${esc(m.ch.title || "")}</b></p>${m.from === me ? "" : `<button class="pillbtn" data-act="ch-msg-join" data-id="${esc(m.ch.id)}">Open the challenge</button>`}` : `<p>${esc(m.t).replace(/\n/g, "<br>")}</p>`}<small>${new Date(m.at).toLocaleString([], {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"})}</small></div>`).join("") : `<p class="sub">No messages yet. Say hello.</p>`;
   L.scrollTop = L.scrollHeight; if (thread.length) seenSet(chatGid, thread[thread.length-1].at);
 }
 async function chatSend(){
@@ -2388,8 +2409,11 @@ async function loadClientSum(c){
     const lastLog = Object.keys(S.days).filter(d => (S.days[d] || []).length).sort().pop() || "";
     const g = await fdb.doc(`${APP}/grants/${c.cid}_${cuser.uid}`).get(), pu = g.exists ? (g.data() || {}).planUsed : null;
     let pl = null; try { const pd = await fdb.doc(`${APP}/plans/${gidOf(c.cid, cuser.uid)}`).get(); if (pd.exists) pl = pd.data().at; } catch(e){}
-    let un = 0; try { const ms = await fdb.collection(`${APP}/threads/${gidOf(c.cid, cuser.uid)}/msgs`).limit(300).get(); ms.forEach(d => { const x = d.data(); if (x.from === c.cid && x.at > seenGet(gidOf(c.cid, cuser.uid))) un++; }); } catch(e){}
-    clientSum[c.cid] = {t:Date.now(), logged, work, ts:S.ts, lastLog, kg:now ? now.kg : null, dkg:now && then && now !== then ? now.kg - then.kg : null, goal:S.profile.goalKg, plan:pl, planUsed:pu, un};
+    let un = 0, cis = []; try { const ms = await fdb.collection(`${APP}/threads/${gidOf(c.cid, cuser.uid)}/msgs`).limit(300).get(); const mine = [];
+      ms.forEach(d => { const x = d.data(); if (x.from === c.cid && x.at > seenGet(gidOf(c.cid, cuser.uid))) un++; if (x.from === c.cid && x.at > Date.now() - 60*864e5) mine.push(x); });
+      for (const x of mine.sort((a, b) => b.at - a.at).slice(0, 40)){ try { const o = await ContourVault.openJSON(key, x); if (o && o.k === "ci" && o.ci) cis.push({at:+x.at, ci:o.ci}); } catch(e){} } } catch(e){}
+    const ci = cis[0] ? {...cis[0], seen:cis[0].at <= seenGet("ci:" + gidOf(c.cid, cuser.uid))} : null;
+    clientSum[c.cid] = {t:Date.now(), logged, work, ts:S.ts, lastLog, kg:now ? now.kg : null, dkg:now && then && now !== then ? now.kg - then.kg : null, goal:S.profile.goalKg, plan:pl, planUsed:pu, un, ci, cis};
   } catch(e){ clientSum[c.cid] = {t:Date.now(), err:1}; }
   if (tab === "clients" && !viewing && !$("#sheet").classList.contains("open")) render();
 }
@@ -2416,7 +2440,8 @@ function pickSheet(){
   const st = on => !D.sentAt || !on ? "" : `<small class="st">Sent ${new Date(D.sentAt).toLocaleDateString(undefined, {month:"short", day:"numeric"})}${used ? " · in use" : " · not started yet"}</small>`;
   openSheet(`${head("Plan for " + esc(firstN(D.name)))}<p class="sub">Pick what to send. Each part goes on its own, and sending one keeps the other as it is.</p>
     <div class="pick"><button class="opt" data-act="co-pick" data-v="food"><b>Food plan</b><small>Daily calories and protein, and what to eat at each meal. ${esc(firstN(D.name))} can log a planned meal with one tap.</small>${st(f)}</button>
-    <button class="opt" data-act="co-pick" data-v="work"><b>Workout plan</b><small>A week of workouts from the exercise library, your own exercises or custom moves, with sets and reps.</small>${st(w)}</button></div>
+    <button class="opt" data-act="co-pick" data-v="work"><b>Workout plan</b><small>A week of workouts from the exercise library, your own exercises or custom moves, with sets and reps.</small>${st(w)}</button>
+    <button class="opt" data-act="co-pick" data-v="hab"><b>Habits and check-in</b><small>Daily habits with streaks, and the day and questions for their weekly check-in (Sunday unless you change it).</small>${st(!!((D.habits || []).length || D.checkin))}</button></div>
     <p class="sub" style="font-size:12px">${esc(firstN(D.name))} gets a note on Home and chooses to start it. To talk it through, use Message.</p>`);
 }
 function cStash(){ if (!cdraft) return; const v = id => ($("#" + id) || {}).value; if (v("cp-title") != null) cdraft.title = v("cp-title").trim().slice(0, 60); if (v("cp-note") != null) cdraft.note = v("cp-note").slice(0, 1500);
@@ -2440,8 +2465,8 @@ function planSheet(){
 async function sendPlan(clearing){
   if ($("#cp-title")) cStash(); const D = cdraft, err = $("#cp-err") || $("#pe-err") || {set textContent(v){ toast(v); }}; if (!D) return; if (offline()) return err.textContent = "You are offline. Connect to send.";
   const T = D.targets || {}; if (T.kcal && T.kcal < 1200) return err.textContent = "Calories below 1,200 are not safe without medical supervision.";
-  const P = {v:1, title:D.title || "", note:D.note || "", targets:T.kcal ? {kcal:T.kcal, p:T.p || null, c:T.c || null, f:T.f || null} : null, meals:D.meals || {}, mealNotes:D.mealNotes || {}, week:D.week || null, from:state.profile.name || ""};
-  const empty = !P.targets && !Object.values(P.meals).some(x => (x || []).length) && !P.week;
+  const P = {v:1, title:D.title || "", note:D.note || "", targets:T.kcal ? {kcal:T.kcal, p:T.p || null, c:T.c || null, f:T.f || null} : null, meals:D.meals || {}, mealNotes:D.mealNotes || {}, week:D.week || null, habits:(D.habits || []).slice(0, 6), checkin:D.checkin || null, from:state.profile.name || ""};
+  const empty = !P.targets && !Object.values(P.meals).some(x => (x || []).length) && !P.week && !P.habits.length && !P.checkin;
   if (empty) try { await Promise.race([fdb.doc(`${APP}/plans/${gidOf(D.cid, cuser.uid)}`).delete(), late(12000)]); if (clientSum[D.cid]) clientSum[D.cid].plan = null; cdraft = null; closeSheet(); render(); return toast("Plan removed."); } catch(e){ return err.textContent = "It could not be removed. Check your connection."; }
   try { const key = await clientKey(D.cid), box = await ContourVault.sealJSON(key, P), at = Date.now();
     await Promise.race([fdb.doc(`${APP}/plans/${gidOf(D.cid, cuser.uid)}`).set({member:D.cid, trainer:cuser.uid, at, iv:box.iv, ct:box.ct}), late(12000)]);
@@ -2461,6 +2486,434 @@ function notesSheet(cid){
     <textarea id="cn-t" rows="10" maxlength="4000" style="width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;font-size:16px;color:var(--ink)" placeholder="Injuries, preferences, what worked, what to try next.">${esc((S.tnotes || {})[cid] || "")}</textarea>
     <button class="btn" data-act="co-notes-save" data-cid="${esc(cid)}">Save notes</button>`);
 }
+/* ---------- muscle recovery: which areas were worked and when they're ready again (worked out on the phone from your own log) ---------- */
+const REC_H = {chest:72, back:72, thighs:72, glutes:72, hamstrings:72, lowerback:60, shoulders:48, arms:48, calves:48, hips:48, belly:36, waist:36};
+const CARDIO_RE = /\b(walk|walking|run|running|jog|cycle|cycling|bike|treadmill|stairs?|hike|hiking|elliptical|interval|hiit|sprint|steady cardio|cardio|steps|dancing|swim|swimming)\b/i;
+const REC_KW = [
+  [/leg extension|leg press|squat|lunge|step-up|step up|wall sit|thruster|box jump/i, ["thighs","glutes"]],
+  [/leg curl|nordic|deadlift|\brdl\b|good morning|kettlebell swing|walkout/i, ["hamstrings","glutes"]],
+  [/deadlift|\brdl\b|good morning|back extension|superman(?! pull)|bird dog|cat-cow/i, ["lowerback"]],
+  [/hip thrust|bridge|kickback|frog pump|donkey kick/i, ["glutes","hamstrings"]],
+  [/abduct|clamshell|side-lying|fire hydrant|side kick|curtsy/i, ["hips","glutes"]],
+  [/calf|jump rope|skipping/i, ["calves"]],
+  [/bench press|push-?up|press-up|chest|\bfly\b|flye|\bdips?\b/i, ["chest","arms","shoulders"]],
+  [/overhead press|shoulder press|military|pike|lateral raise|front raise|rear delt|face pull|upright row|arnold|wall slide|shoulder tap/i, ["shoulders"]],
+  [/\brows?\b|pull-?up|chin-?up|pulldown|pull-down|lat pull|inverted|snow angel|superman pull/i, ["back","arms"]],
+  [/(^|[^g]) curl|^curl|bicep|tricep|skull|pushdown|close-grip|preacher/i, ["arms"]],
+  [/plank|crunch|dead bug|sit-?up|knee raise|leg raise|rollout|hollow|mountain climber|v-up/i, ["belly"]],
+  [/side plank|twist|wood ?chop|oblique|bicycle crunch|suitcase|pallof/i, ["waist"]]
+];
+function recRegions(n, tag){
+  const out = new Set(), s = String(n || "").toLowerCase().trim(); if (!s) return [];
+  for (const k of Object.keys(REGIONS)) for (const eq of ["home","gym"]) if ((REGIONS[k][eq] || []).some(x => x.split("|")[0].toLowerCase() === s)) out.add(k);
+  for (const x of (Array.isArray(window.EXDB) ? window.EXDB : [])) if (String(x[0]).toLowerCase() === s && REGIONS[x[1]]) out.add(x[1]);
+  try { for (const t of texAll.values()) if (t.name.toLowerCase() === s) t.regions.forEach(k => out.add(k)); } catch(e){}
+  for (const [re, ks] of REC_KW) if (re.test(s)) ks.forEach(k => out.add(k));
+  if (tag){ const k = Object.keys(REGIONS).find(k => REGIONS[k].label.toLowerCase() === String(tag).toLowerCase()); if (k) out.add(k); }
+  return [...out];
+}
+function recEvents(){
+  const ev = [], now = Date.now(), week = buildWeek(), wd = weekDates();
+  // Cardio tires the legs a little: walking barely, intervals more. On its own it never marks them as needing rest.
+  const legs = (at, load) => ["thighs","calves","glutes"].forEach(k => ev.push({k, at, load, c:1}));
+  const cload = n => /interval|hiit|sprint/i.test(n) ? 0.4 : /run|jog|cycl|bike|stairs|hik|swim|danc/i.test(n) ? 0.25 : 0.1;
+  for (let i = 0; i < 8; i++){
+    const d = daysAgo(i), at = i === 0 ? now - 3600e3 : parseD(d).getTime() + 18*3600e3;
+    let moves = (state.trained || {})[d] || null;
+    if (!moves && state.done[d]){ const k = wd.indexOf(d), day = k >= 0 ? week[k] : null;
+      if (day) moves = CARDIO_RE.test(day.t) || /easy day/i.test(day.t) ? [{n:day.t, cardio:1}] : (day.ex || []).map(x => { const [n,,,tag] = x.split("|"); return {n, tag}; }); }
+    const hits = {};
+    for (const m of moves || []){
+      const ks = m.cardio ? [] : recRegions(m.n, m.tag);
+      if (!ks.length && (m.cardio || CARDIO_RE.test(m.n))){ legs(at, cload(m.n)); continue; }
+      ks.forEach(k => hits[k] = (hits[k] || 0) + 0.6);
+    }
+    for (const k in hits) ev.push({k, at, load:Math.min(1, hits[k])});
+    for (const a of (state.acts && state.acts[d]) || []){ if (a.plan || !CARDIO_RE.test(a.name || "")) continue; legs(at, Math.min(0.4, cload(a.name)*(a.min || 30)/30)); }
+  }
+  return ev;
+}
+function recovery(){
+  const ev = recEvents(), now = Date.now(), R = {}, fat = (k, t) => { let g = 0, c = 0; for (const e of ev) if (e.k === k){ const h = (t - e.at)/3600e3, H = REC_H[k] || 48; if (h >= 0 && h < H){ const v = e.load*(1 - h/H); if (e.c) c += v; else g += v; } } return Math.min(1, g + Math.min(0.45, c)); };
+  for (const k of Object.keys(REGIONS)){
+    const mine = ev.filter(e => e.k === k), f = fat(k, now); let t = 0;
+    if (f > 0.15) for (t = 1; t < 200 && fat(k, now + t*3600e3) > 0.15; t++);
+    R[k] = {last:mine.length ? Math.max(...mine.map(e => e.at)) : null, pct:Math.round(100*(1 - f)), readyIn:t};
+  }
+  return R;
+}
+const andList = a => a.length < 2 ? (a[0] || "") : a.slice(0, -1).join(", ") + " and " + a[a.length-1];
+function recoveryCard(){
+  const R = recovery(), keys = Object.keys(REGIONS), who = viewing ? "they tick" : "you tick";
+  if (!keys.some(k => R[k].last)) return `<section class="card"><h2>Muscle recovery</h2><p class="sub">${viewing ? "Shows up once they finish a workout." : "Finish a workout and this map shows which muscles are still recovering and which are ready to train."}</p></section>`;
+  const fills = {}; for (const k of keys) if (R[k].last) fills[k] = R[k].pct < 50 ? "high" : R[k].pct < 85 ? "watch" : "good";
+  const tired = keys.filter(k => R[k].last && R[k].pct < 85).sort((a, b) => R[a].pct - R[b].pct), fresh = keys.filter(k => R[k].pct >= 85);
+  const when = h => h <= 2 ? "within a couple of hours" : h < 20 ? `in about ${h} hours` : "by " + new Date(Date.now() + h*3600e3).toLocaleDateString(undefined, {weekday:"long"});
+  const wd = weekDates(), day = buildWeek()[wd.indexOf(today())], hit = new Set();
+  if (day && !state.done[today()]) (day.ex || []).forEach(x => { const [n,,,tag] = x.split("|"); recRegions(n, tag).forEach(k => hit.add(k)); });
+  const clash = [...hit].filter(k => R[k].pct < 50).map(k => REGIONS[k].label.toLowerCase());
+  return `<section class="card" id="rec-card"><div class="row between"><h2>Muscle recovery</h2><span class="sub">last 8 days</span></div>
+    <div class="pair"><figure>${figure({side:"f", fills, pick:true, act:"part", shape:myShape()})}<figcaption>Front</figcaption></figure><figure>${figure({side:"b", fills, pick:true, act:"part", shape:myShape()})}<figcaption>Back</figcaption></figure></div>
+    <div class="row" style="flex-wrap:wrap"><span class="pill st-good">Ready</span><span class="pill st-watch">Recovering</span><span class="pill st-high">Rest it</span></div>
+    ${tired.length ? `<div class="reads">${tired.slice(0, 6).map(k => `<div class="read"><span>${esc(REGIONS[k].label)}</span><span class="v">${R[k].pct}% recovered<span class="d">ready ${when(R[k].readyIn)}</span></span></div>`).join("")}</div>` : `<p class="sub">Everything trained lately has recovered.</p>`}
+    ${clash.length && !viewing ? `<p class="note">Today's plan works your ${esc(andList(clash))}, still under half recovered. Go lighter, or swap in a move for an area that's ready.</p>` : fresh.length && !viewing ? `<p class="sub">Ready to train: ${esc(andList(fresh.slice(0, 5).map(k => REGIONS[k].label.toLowerCase())))}. Tap an area for moves.</p>` : ""}
+    <p class="sub" style="font-size:12px">An estimate from the moves ${who} off in a workout. Big muscles take about 3 days to recover, smaller ones about 2. Sleep, food and soreness change it.</p></section>`;
+}
+function recRecord(ticked, day){
+  if (!day || !ticked.length) return; const T = (state.trained ||= {});
+  T[today()] = ticked.map(i => { const [n,,,tag] = String(day.ex[i] || "").split("|"); return {n:String(n || "").slice(0, 80), tag:String(tag || "").slice(0, 30)}; }).filter(x => x.n);
+  for (const d of Object.keys(T)) if (d < daysAgo(30)) delete T[d];
+}
+
+/* ---------- health score for products: nutrition, processing and additives, the good stuff ---------- */
+// [name, level, note]. level: high = a health agency restricts it or requires a warning; some = open questions or a group that should limit it; low = no concern at normal intake.
+const ADD_INFO = (() => {
+  const C = "In the EU, foods with this colour must say it may affect activity and attention in children.";
+  const N = "Used to cure meat. It can form nitrosamines, and the WHO's cancer agency (IARC) classes processed meat as a cause of bowel cancer.";
+  const S = "Can trigger reactions in people with asthma or a sulphite sensitivity.";
+  const P = "Added phosphate is absorbed easily. People with kidney disease are usually told to limit it.";
+  const SW = "Sweetener. The WHO advises against relying on non-sugar sweeteners to control weight (2023).";
+  const E = "Emulsifier. Animal studies and a small human trial found it can change gut bacteria.";
+  const PO = "Sugar alcohol. Can cause bloating or a laxative effect in larger amounts.";
+  const L = [
+    ["e102","Tartrazine","high",C],["e104","Quinoline yellow","high",C],["e110","Sunset yellow","high",C],["e122","Carmoisine","high",C],["e124","Ponceau 4R","high",C],["e129","Allura red","high",C],
+    ["e127","Erythrosine (Red 3)","high","The US FDA revoked its use in food in 2025."],
+    ["e171","Titanium dioxide","high","Banned as a food additive in the EU since 2022, because safety experts could not rule out harm to DNA. Still allowed in Canada and the US."],
+    ["e249","Potassium nitrite","high",N],["e250","Sodium nitrite","high",N],["e251","Sodium nitrate","high",N],["e252","Potassium nitrate","high",N],
+    ["e320","BHA","some","Classed by IARC as possibly carcinogenic to humans (group 2B)."],["e321","BHT","some","Antioxidant for fats. Allowed within limits; some animal studies raised questions."],["e319","TBHQ","some","Antioxidant for oils. Allowed within limits; some animal studies raised questions."],
+    ["e150c","Ammonia caramel","some","Can contain 4-MEI, which IARC classes as possibly carcinogenic (2B)."],["e150d","Sulphite ammonia caramel","some","Can contain 4-MEI, which IARC classes as possibly carcinogenic (2B)."],
+    ["e211","Sodium benzoate","some","Can form traces of benzene with vitamin C in drinks. Linked with hyperactivity in a UK study when mixed with certain colours."],
+    ["e220","Sulphur dioxide","some",S],["e221","Sodium sulphite","some",S],["e222","Sodium bisulphite","some",S],["e223","Sodium metabisulphite","some",S],["e224","Potassium metabisulphite","some",S],["e228","Potassium bisulphite","some",S],
+    ["e338","Phosphoric acid","some",P],["e339","Sodium phosphates","some",P],["e340","Potassium phosphates","some",P],["e341","Calcium phosphates","some",P],["e450","Diphosphates","some",P],["e451","Triphosphates","some",P],["e452","Polyphosphates","some",P],
+    ["e407","Carrageenan","some","EU safety experts asked for more data in 2018; some studies link it to gut irritation."],["e407a","Processed eucheuma seaweed","some","A form of carrageenan. EU safety experts asked for more data in 2018."],
+    ["e433","Polysorbate 80","some",E],["e466","Carboxymethylcellulose","some",E],
+    ["e950","Acesulfame K","some",SW],["e954","Saccharin","some",SW],["e955","Sucralose","some",SW],["e951","Aspartame","some","IARC classed it as possibly carcinogenic (2B) in 2023, while the WHO's food additive committee kept its safe daily limit. " + SW.replace("Sweetener. ", "")],
+    ["e960","Steviol glycosides","low","Sweetener from the stevia plant."],["e968","Erythritol","some","A 2023 study linked high blood levels with heart attack and stroke risk. More research is needed."],
+    ["e420","Sorbitol","low",PO],["e421","Mannitol","low",PO],["e953","Isomalt","low",PO],["e965","Maltitol","low",PO],["e967","Xylitol","low",PO + " Toxic to dogs."],
+    ["e621","Monosodium glutamate (MSG)","low","EU experts set a safe daily intake in 2017. Some people report sensitivity."],["e627","Disodium guanylate","low",""],["e631","Disodium inosinate","low",""],["e635","Disodium ribonucleotides","low",""],
+    ["e100","Curcumin","low",""],["e101","Riboflavin","low",""],["e120","Carmine","low","Made from insects, so not vegetarian. Rare allergies."],["e140","Chlorophylls","low",""],["e141","Copper chlorophylls","low",""],["e150a","Plain caramel","low",""],["e160a","Carotenes","low",""],["e160b","Annatto","low",""],["e160c","Paprika extract","low",""],["e162","Beetroot red","low",""],["e163","Anthocyanins","low",""],["e170","Calcium carbonate","low",""],
+    ["e200","Sorbic acid","low",""],["e202","Potassium sorbate","low",""],["e260","Acetic acid","low",""],["e262","Sodium acetates","low",""],["e270","Lactic acid","low",""],["e280","Propionic acid","low",""],["e282","Calcium propionate","low",""],["e290","Carbon dioxide","low",""],["e296","Malic acid","low",""],
+    ["e300","Ascorbic acid (vitamin C)","low",""],["e301","Sodium ascorbate","low",""],["e304","Ascorbyl palmitate","low",""],["e306","Tocopherols (vitamin E)","low",""],["e307","Alpha-tocopherol","low",""],["e322","Lecithins","low",""],["e325","Sodium lactate","low",""],["e330","Citric acid","low",""],["e331","Sodium citrates","low",""],["e332","Potassium citrates","low",""],["e333","Calcium citrates","low",""],["e334","Tartaric acid","low",""],["e392","Rosemary extract","low",""],
+    ["e400","Alginic acid","low",""],["e401","Sodium alginate","low",""],["e406","Agar","low",""],["e410","Locust bean gum","low",""],["e412","Guar gum","low",""],["e414","Gum arabic","low",""],["e415","Xanthan gum","low",""],["e418","Gellan gum","low",""],["e422","Glycerol","low",""],["e440","Pectins","low",""],
+    ["e460","Cellulose","low",""],["e461","Methyl cellulose","low",""],["e464","Hydroxypropyl methyl cellulose","low",""],["e471","Mono- and diglycerides of fatty acids","low",""],["e472e","DATEM","low",""],["e476","PGPR","low",""],["e481","Sodium stearoyl lactylate","low",""],
+    ["e500","Sodium carbonates","low",""],["e501","Potassium carbonates","low",""],["e503","Ammonium carbonates","low",""],["e504","Magnesium carbonates","low",""],["e508","Potassium chloride","low",""],["e509","Calcium chloride","low",""],["e516","Calcium sulphate","low",""],["e551","Silicon dioxide","low",""],["e570","Fatty acids","low",""],["e575","Glucono-delta-lactone","low",""],
+    ["e901","Beeswax","low",""],["e903","Carnauba wax","low",""],["e904","Shellac","low",""],["e920","L-cysteine","low",""],["e941","Nitrogen","low",""],["e1404","Oxidised starch","low",""],["e1412","Distarch phosphate","low",""],["e1414","Acetylated distarch phosphate","low",""],["e1420","Acetylated starch","low",""],["e1422","Acetylated distarch adipate","low",""],["e1442","Hydroxypropyl distarch phosphate","low",""],["e1450","Starch sodium octenyl succinate","low",""],["e1520","Propylene glycol","low",""]
+  ];
+  return Object.fromEntries(L.map(([k, n, l, t]) => [k, [n, l, t]]));
+})();
+function addList(pr){
+  const set = new Set((Array.isArray(pr.adds) ? pr.adds : []).map(x => String(x).toLowerCase().replace(/^[a-z]{2}:/, "")).filter(x => /^e\d{3,4}[a-z]?$/.test(x)));
+  const re = /\b(?:e|ins)[ -]?(\d{3,4}[a-d]?)\b/gi; let m; const ing = String(pr.ingredients || "");
+  while ((m = re.exec(ing))) set.add("e" + m[1].toLowerCase());
+  return [...set].sort((a, b) => ({high:0, some:1, low:2}[(ADD_INFO[a] || [0, "x"])[1]] ?? 3) - ({high:0, some:1, low:2}[(ADD_INFO[b] || [0, "x"])[1]] ?? 3) || a.localeCompare(b));
+}
+// Classic Nutri-Score for general foods, used when the label data has no grade.
+function nsGrade(n){
+  if (n.kcal == null || [n.sugars, n.sat, n.salt].filter(v => v != null).length < 2) return null;
+  const pts = (v, step, max) => v == null || v <= step ? 0 : Math.min(max, Math.ceil(v/step - 1e-9) - 1);
+  const N = pts(n.kcal*4.184, 335, 10) + pts(n.sugars, 4.5, 10) + pts(n.sat, 1, 10) + pts(n.salt == null ? null : n.salt*400, 90, 10);
+  const fib = n.fiber == null ? 0 : [0.9, 1.9, 2.8, 3.7, 4.7].filter(t => n.fiber > t).length, pro = n.p == null ? 0 : Math.min(5, pts(n.p, 1.6, 6));
+  const sc = N - fib - (N >= 11 ? 0 : pro);
+  return sc <= -1 ? "a" : sc <= 2 ? "b" : sc <= 10 ? "c" : sc <= 18 ? "d" : "e";
+}
+function healthScore(pr){
+  if (!pr) return null; const n = pr.nut || {}, adds = addList(pr); let grade = pr.grade, est = false;
+  if (!grade){ grade = nsGrade(n); est = !!grade; }
+  if (!grade && !pr.nova && !adds.length) return null;
+  const nut = grade ? {a:60, b:47, c:32, d:17, e:5}[grade] : 30;
+  let proc = pr.nova ? {1:30, 2:26, 3:18, 4:8}[pr.nova] : adds.length || pr.additives ? 20 : pr.ingredients ? 26 : 20;
+  for (const a of adds){ const lv = (ADD_INFO[a] || [])[1]; proc -= lv === "high" ? 10 : lv === "some" ? 4 : 0; }
+  proc = Math.max(0, proc);
+  let bonus = 0; if (n.fiber >= 6) bonus += 5; else if (n.fiber >= 3) bonus += 3; if (n.p >= 10) bonus += 3; if (n.sugars != null && n.sugars <= 5) bonus += 2; bonus = Math.min(10, bonus);
+  const s = Math.max(0, Math.min(100, Math.round(nut + proc + bonus)));
+  return {s, band:s >= 75 ? ["good", "Excellent"] : s >= 50 ? ["good", "Good"] : s >= 25 ? ["watch", "Poor"] : ["high", "Bad"], grade, est, nova:pr.nova, adds, parts:{nut, proc, bonus}};
+}
+const catsOf = pr => String(pr.cat || "").split("|").filter(Boolean);
+function betterChoices(pr, s){
+  const mine = catsOf(pr); if (!mine.length) return [];
+  const out = [];
+  for (const q of products.values()){ if (q.code === pr.code || q.nut.kcal == null) continue; const qc = catsOf(q); const shared = mine.filter(c => qc.includes(c)).length; if (!shared) continue;
+    const H = healthScore(q); if (!H || H.s < s + 10) continue; out.push([shared*100 + H.s, q, H]); }
+  return out.sort((a, b) => b[0] - a[0]).slice(0, 3);
+}
+function gradeHtml(pr){
+  const H = healthScore(pr); if (!H) return "";
+  const C = 2*Math.PI*30, off = C*(1 - H.s/100), bar = (lab, v, max, why) => `<div class="hsp"><div class="row between"><span>${lab}</span><b>${v}<small class="sub"> / ${max}</small></b></div><div class="bar"><i style="width:${Math.round(v/max*100)}%"></i></div><small class="sub">${why}</small></div>`;
+  const lvCls = l => l === "high" ? "high" : l === "some" ? "watch" : "good", lvWord = l => l === "high" ? "Avoid if you can" : l === "some" ? "Limit" : "No concern";
+  const rows = H.adds.map(a => { const I = ADD_INFO[a]; return `<li class="st-${I ? lvCls(I[1]) : "none"}"><span><b>${a.toUpperCase()}${I ? " · " + esc(I[0]) : ""}</b> <small class="sub">${I ? lvWord(I[1]) : "Not in Contour's list yet"}</small>${I && I[2] ? `<small style="display:block">${esc(I[2])}</small>` : ""}</span></li>`; }).join("");
+  const worst = H.adds.filter(a => (ADD_INFO[a] || [])[1] === "high").length, alts = betterChoices(pr, H.s);
+  const nutWhy = H.grade ? `Nutri-Score ${H.grade.toUpperCase()}${H.est ? ", worked out from the label" : ""}` : "No Nutri-Score yet";
+  const procWhy = [H.nova ? `NOVA ${H.nova}${H.nova === 4 ? ", ultra-processed" : ""}` : "", H.adds.length ? `${H.adds.length} additive${H.adds.length > 1 ? "s" : ""}${worst ? `, ${worst} to avoid` : ""}` : pr.additives ? `${pr.additives} additive${pr.additives > 1 ? "s" : ""}` : "no additives found"].filter(Boolean).join(" · ");
+  const goodWhy = [pr.nut.fiber >= 3 ? "fibre" : "", pr.nut.p >= 10 ? "protein" : "", pr.nut.sugars != null && pr.nut.sugars <= 5 ? "low sugar" : ""].filter(Boolean).join(", ") || "none of fibre, protein or low sugar";
+  return `<section class="card" id="hs-card"><div class="hscore"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="30" fill="none" stroke="var(--sunk)" stroke-width="8"/><circle cx="36" cy="36" r="30" fill="none" stroke="var(--${H.band[0]})" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 36 36)"/></svg>
+      <div><span class="sub">Health score</span><div><b class="num" style="font-size:30px">${H.s}</b><small class="sub"> / 100</small></div><span class="pill st-${H.band[0]}">${H.band[1]}</span></div></div>
+    <div class="hsparts">${bar("Nutrition", H.parts.nut, 60, esc(nutWhy))}${bar("Processing", H.parts.proc, 30, esc(procWhy))}${bar("Good stuff", H.parts.bonus, 10, esc(goodWhy))}</div>
+    ${rows ? `<details ${worst ? "open" : ""} class="ingr"><summary>Additives (${H.adds.length})</summary><ul class="hl adds">${rows}</ul></details>` : pr.additives ? `<p class="sub">${pr.additives} additive${pr.additives > 1 ? "s are" : " is"} listed. Their names load when you're online.</p>` : ""}
+    ${alts.length ? `<div><h2 style="font-size:16px">Better choices like this</h2>${alts.map(([, q, Q]) => `<button class="client" data-act="chk-recent" data-code="${esc(q.code)}"><span><b>${esc(q.name)}</b><small>${esc(q.brand || "")}</small></span><span class="pill st-${Q.band[0]}">${Q.s}</span></button>`).join("")}</div>` : ""}
+    <p class="sub" style="font-size:12px">Contour's own score: 60% nutrition (Nutri-Score), 30% processing and additives, 10% fibre, protein and low sugar. Use it to compare similar products, not to judge a single food.</p></section>`;
+}
+const hsPill = pr => { const H = healthScore(pr); return H ? `<span class="pill st-${H.band[0]}" title="Health score">${H.s}/100</span>` : ""; };
+// Older shared entries only kept a count of additives: fetch their names and categories once, and fill them in.
+const enriching = new Set();
+async function enrichProduct(pr){
+  if (!pr || pr.src !== "off" || (Array.isArray(pr.adds) && pr.cat) || enriching.has(pr.code) || offline()) return;
+  enriching.add(pr.code);
+  try { const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${pr.code}.json?fields=additives_tags,categories_tags,nova_group,nutriscore_grade`); if (!r.ok) return;
+    const p = ((await r.json()) || {}).product || {}; pr.adds = (p.additives_tags || []).map(t => String(t).replace(/^[a-z]{2}:/, "")).filter(x => /^e\d{3,4}[a-z]?$/.test(x)).slice(0, 40);
+    pr.cat = catOf(p.categories_tags); if (!pr.nova && [1,2,3,4].includes(+p.nova_group)) pr.nova = +p.nova_group; if (!pr.grade && /^[a-e]$/.test(p.nutriscore_grade || "")) pr.grade = p.nutriscore_grade;
+    products.set(pr.code, pr); if (pr.by === (cuser && cuser.uid) || pr.nut.kcal == null) saveProduct(pr, "off").catch(() => {});
+    if (tab === "check" && chk && chk.code === pr.code && !$("#sheet").classList.contains("open")) render();
+  } catch(e){} finally { enriching.delete(pr.code); }
+}
+const catOf = tags => (Array.isArray(tags) ? tags : []).filter(t => /^en:/.test(t)).map(t => t.slice(3)).slice(-3).join("|").slice(0, 200);
+
+/* ---------- habits and streaks ---------- */
+const HB_AUTO = {
+  log:{name:"Log my food", hint:"Ticks itself when you log a meal", ok:d => (state.days[d] || []).length > 0},
+  water:{name:"Drink 8 glasses of water", hint:"Ticks itself at 8 glasses", ok:d => (state.water[d] || 0) >= WATER_GOAL},
+  protein:{name:"Hit my protein target", hint:"Ticks itself at 90% of your protein", ok:d => dayTotals(d).p >= targets(state.profile, curKg()).p*0.9},
+  move:{name:"Work out or move", hint:"Ticks itself when you finish a workout or log activity", ok:d => !!state.done[d] || ((state.acts && state.acts[d]) || []).some(x => !x.plan), rest:d => !(buildWeek()[(parseD(d).getDay()+6)%7].ex || []).length}
+};
+const HB_PRESETS = ["8 hours of sleep","10,000 steps","No sugary drinks","Vegetables with 2 meals","Stretch for 10 minutes","No eating after 9 pm","Take my vitamins","Read food labels"];
+function hbList(){
+  const H = state.habits || {on:["log","water","move"], custom:[]}, L = [];
+  for (const k of H.on || []) if (HB_AUTO[k]) L.push({id:k, name:HB_AUTO[k].name, auto:true, hint:HB_AUTO[k].hint});
+  for (const c of H.custom || []) L.push({id:c.id, name:c.name});
+  const P = !viewing && coachPlan && !coachPlan.err ? coachPlan : null;
+  for (const n of (P && Array.isArray(P.habits) ? P.habits : (viewing ? [] : state.coachHabits || [])).slice(0, 6)) L.push({id:"c:" + String(n).toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 30), name:String(n).slice(0, 60), coach:true});
+  return L;
+}
+const hbDone = (h, d) => h.auto ? HB_AUTO[h.id].ok(d) : ((state.habitLog || {})[d] || []).includes(h.id);
+function hbStreak(h){
+  let n = 0; const rest = h.auto && HB_AUTO[h.id].rest;
+  for (let i = 0; i < 400; i++){ const d = daysAgo(i); if (hbDone(h, d)) n++; else if (rest && rest(d)) continue; else if (i > 0) break; }
+  return n;
+}
+function habitsCard(){
+  if (state.demo) return ""; if (!viewing) hbMilestone(); const L = hbList(); if (!L.length && viewing) return "";
+  const days = [...Array(7)].map((_, i) => daysAgo(6 - i)), coach = state.share && state.share.cloud ? firstN(state.share.name) : "";
+  const row = h => { const on = hbDone(h, today()), sk = hbStreak(h);
+    return `<div class="hb${on ? " on" : ""}"><button class="hbtick" ${h.auto || viewing ? "disabled" : `data-act="hb-tick" data-id="${esc(h.id)}"`} aria-pressed="${on}" aria-label="${esc(h.name)}">${on ? "✓" : ""}</button>
+      <span><b>${esc(h.name)}</b><small>${h.coach ? `From ${esc(coach || "your trainer")} · ` : ""}${h.auto && !on ? esc(h.hint) : sk > 1 ? `${sk}-day streak` : on ? "Done today" : "Not yet today"}</small></span>
+      <span class="hbdots" aria-hidden="true">${days.map(d => `<i class="${hbDone(h, d) ? "y" : ""}"></i>`).join("")}</span>${sk >= 3 ? `<span class="hbfire">${sk}</span>` : ""}</div>`; };
+  return `<section class="card"><div class="row between"><h2>Habits</h2>${viewing ? "" : `<button class="linkbtn" data-act="hb-edit" style="color:var(--scan);font-size:13px">Edit</button>`}</div>
+    ${L.length ? `<div class="hbs">${L.map(row).join("")}</div>` : `<p class="sub">Pick a few small daily habits to keep a streak going.</p>`}
+    ${viewing ? "" : `<button class="btn alt" data-act="ch-list">Challenges${(state.chals || []).length ? ` · ${(state.chals || []).length}` : ""}</button>`}</section>`;
+}
+function hbMilestone(){
+  const M = (state.habitMs ||= {}); let said = "";
+  for (const h of hbList()){ const sk = hbStreak(h), hit = [100, 60, 30, 14, 7].find(n => sk >= n); if (hit && (M[h.id] || 0) < hit && hbDone(h, today())){ M[h.id] = hit; said = `${hit}-day streak: ${h.name}!`; } else if (sk < 7 && M[h.id]) delete M[h.id]; }
+  if (said){ save(); setTimeout(() => toast(said), 600); }
+}
+function hbEditSheet(){
+  const H = state.habits || {on:["log","water","move"], custom:[]};
+  openSheet(`${head("Your habits")}<p class="sub">Small things you do every day. Ticks build a streak; a missed day starts it again. Workout rest days don't break the move streak.</p>
+    <h2 style="font-size:16px">Tick themselves</h2><div class="chips">${Object.entries(HB_AUTO).map(([k, x]) => `<label class="chip ck"><input type="checkbox" data-hbon value="${k}" ${(H.on || []).includes(k) ? "checked" : ""}>${esc(x.name)}</label>`).join("")}</div>
+    <h2 style="font-size:16px">You tick</h2><div>${(H.custom || []).map(c => `<div class="entry"><div><b>${esc(c.name)}</b></div><button class="linkbtn" data-act="hb-del" data-id="${esc(c.id)}" style="color:var(--high)">Remove</button></div>`).join("") || `<p class="sub">None yet.</p>`}</div>
+    <div class="chips">${HB_PRESETS.filter(p => !(H.custom || []).some(c => c.name === p)).map(p => `<button class="chip" data-act="hb-addp" data-v="${esc(p)}">+ ${esc(p)}</button>`).join("")}</div>
+    <div class="row"><label class="f" style="flex:1">Your own<input id="hb-new" type="text" maxlength="60" placeholder="Walk after dinner"></label><button class="btn alt" data-act="hb-add" style="width:auto;align-self:flex-end">Add</button></div>
+    <button class="btn" data-act="hb-save">Done</button>`);
+}
+function hbStash(){ const H = (state.habits ||= {on:["log","water","move"], custom:[]}); const boxes = document.querySelectorAll("[data-hbon]"); if (boxes.length) H.on = [...boxes].filter(x => x.checked).map(x => x.value); return H; }
+
+/* ---------- weekly check-in: member answers a few questions, the trainer sees them all in one place ---------- */
+const CI_DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+function ciConf(){ const P = coachPlan && !coachPlan.err ? coachPlan : null, c = P && P.checkin; if (c && c.off) return null; return {day:c && c.day >= 0 && c.day <= 6 ? c.day : 0, qs:(c && Array.isArray(c.qs) ? c.qs : []).slice(0, 3)}; }
+function ciWeekStart(day){ const d = new Date(); d.setHours(0,0,0,0); const back = (d.getDay() - day + 7) % 7; d.setDate(d.getDate() - back); return ymd(d); }
+function ciDue(){
+  if (!CLOUD || viewing || isTrainer() || !(state.share && state.share.cloud) || state.demo) return null; const c = ciConf(); if (!c) return null;
+  const ws = ciWeekStart(c.day), since = state.share.since || "0000", age = Math.round((parseD(today()) - parseD(ws))/864e5);
+  if (ws < since || age > 3) return null; if ((state.checkins || []).some(x => x.d >= ws)) return null; return {ws, c, late:age > 0};
+}
+function ciStats(){
+  const days = [...Array(7)].map((_, i) => daysAgo(i)), logged = days.filter(d => (state.days[d] || []).length), tg = targets(state.profile, curKg());
+  const kc = logged.length ? Math.round(logged.reduce((a, d) => a + dayTotals(d).kcal, 0)/logged.length) : null, pr = logged.length ? Math.round(logged.reduce((a, d) => a + dayTotals(d).p, 0)/logged.length) : null;
+  const W = state.weights, now = W[W.length-1], then = [...W].reverse().find(x => x.d <= daysAgo(7));
+  return {logged:logged.length, work:days.filter(d => state.done[d]).length, kcal:kc, p:pr, tk:tg.kcal, tp:tg.p, water:days.filter(d => (state.water[d] || 0) >= WATER_GOAL).length, dkg:now && then ? Math.round((now.kg - then.kg)*10)/10 : null};
+}
+function ciHomeCard(){
+  const D = ciDue(); if (!D) return ""; const n = firstN(state.share.name);
+  return `<section class="card coach"><h2>Weekly check-in</h2><p class="sub">${D.late ? "Still open: " : ""}${esc(n)} asks for a quick check-in every ${CI_DAYS[D.c.day]}. About a minute, and your week's numbers are added for you.</p><button class="btn" data-act="ci-open">Do my check-in</button></section>`;
+}
+let ciDraft = null;
+function ciSheet(){
+  const D = ciDue() || {c:ciConf() || {day:0, qs:[]}}, W = state.weights, wl = W[W.length-1], S = ciStats(), n = firstN(state.share.name), d = ciDraft || (ciDraft = {r:{}, adh:""});
+  const rate = (k, lab, lo, hi) => `<div class="f">${lab}<div class="seg rate" role="group" aria-label="${lab}" style="margin-top:6px">${[1,2,3,4,5].map(v => `<button type="button" data-act="ci-rate" data-k="${k}" data-v="${v}" aria-pressed="${d.r[k] === v}">${v}</button>`).join("")}</div><small class="sub">1 ${lo} · 5 ${hi}</small></div>`;
+  openSheet(`${head("Weekly check-in")}<p class="sub">Goes to ${esc(n)}, encrypted like your messages.</p>
+    <label class="f">Weight today (${wtU()})<input id="ci-kg" type="number" inputmode="decimal" step="0.1" value="${wl && wl.d >= daysAgo(2) ? showWt(wl.kg) : ""}" placeholder="${wl ? showWt(wl.kg) : ""}"></label>
+    ${rate("energy", "Energy", "drained", "great")}${rate("sleep", "Sleep", "poor", "great")}${rate("hunger", "Hunger", "rarely hungry", "hungry all the time")}${rate("stress", "Stress", "calm", "very stressed")}
+    <div class="f">How closely did you follow the plan?<div class="seg" role="group" style="margin-top:6px">${["Most days","About half","Not really"].map(x => `<button type="button" data-act="ci-adh" data-v="${x}" aria-pressed="${d.adh === x}">${x}</button>`).join("")}</div></div>
+    <label class="f">Best thing this week<input id="ci-win" type="text" maxlength="200" placeholder="Hit protein 5 days"></label>
+    <label class="f">Hardest thing this week<input id="ci-hard" type="text" maxlength="200" placeholder="Late-night snacking"></label>
+    ${(D.c.qs || []).map((q, i) => `<label class="f">${esc(q)}<input id="ci-q${i}" type="text" maxlength="300"></label>`).join("")}
+    <label class="f">Anything for ${esc(n)}?<textarea id="ci-note" rows="2" maxlength="600"></textarea></label>
+    <div class="reads"><div class="read"><span>Added for you</span><span class="v">${S.logged}/7 days logged · ${S.work} workouts${S.kcal ? ` · avg ${S.kcal} kcal` : ""}${S.dkg != null ? ` · ${S.dkg > 0 ? "+" : S.dkg < 0 ? "−" : "±"}${showWt(Math.abs(S.dkg))} ${wtU()}` : ""}</span></div></div>
+    <div class="err" id="ci-err"></div><button class="btn" data-act="ci-send">Send to ${esc(n)}</button>`);
+}
+function ciText(ci){
+  const r = ci.r || {}, S = ci.s || {};
+  return ["Weekly check-in", ci.kg ? `Weight ${showWt(ci.kg)} ${wtU()}` : "", ["energy","sleep","hunger","stress"].filter(k => r[k]).map(k => `${k[0].toUpperCase() + k.slice(1)} ${r[k]}/5`).join(" · "), ci.adh ? "Plan: " + ci.adh : "",
+    ci.win ? "Best: " + ci.win : "", ci.hard ? "Hardest: " + ci.hard : "", ...(ci.qa || []).map(x => `${x[0]} ${x[1]}`), ci.note || "", `${S.logged}/7 days logged, ${S.work} workouts${S.kcal ? `, avg ${S.kcal} kcal` : ""}`].filter(Boolean).join("\n");
+}
+function ciHtml(ci, mine){
+  const r = ci.r || {}, S = ci.s || {}, good = {energy:1, sleep:1}, cls = (k, v) => !v ? "" : (good[k] ? (v >= 4 ? "good" : v <= 2 ? "high" : "watch") : (v <= 2 ? "good" : v >= 4 ? "high" : "watch"));
+  return `<div class="cibox"><b>Weekly check-in</b>${ci.kg ? `<span class="sub">Weight ${showWt(ci.kg)} ${wtU()}${S.dkg != null ? ` (${S.dkg > 0 ? "+" : S.dkg < 0 ? "−" : "±"}${showWt(Math.abs(S.dkg))} this week)` : ""}</span>` : ""}
+    <div class="chips">${["energy","sleep","hunger","stress"].filter(k => r[k]).map(k => `<span class="pill st-${cls(k, r[k])}">${k[0].toUpperCase() + k.slice(1)} ${r[k]}/5</span>`).join("")}${ci.adh ? `<span class="pill">${esc(ci.adh)}</span>` : ""}</div>
+    ${ci.win ? `<p><b>Best:</b> ${esc(ci.win)}</p>` : ""}${ci.hard ? `<p><b>Hardest:</b> ${esc(ci.hard)}</p>` : ""}${(ci.qa || []).map(x => `<p><b>${esc(x[0])}</b> ${esc(x[1])}</p>`).join("")}${ci.note ? `<p>${esc(ci.note)}</p>` : ""}
+    <small class="sub">${S.logged}/7 days logged · ${S.work} workouts${S.kcal ? ` · avg ${S.kcal} of ${S.tk} kcal` : ""}${S.p ? ` · protein ${S.p} of ${S.tp} g` : ""}</small></div>`;
+}
+async function ciSend(){
+  const c = (ciDue() || {c:ciConf() || {qs:[]}}).c, d = ciDraft || {r:{}}, v = id => (($("#" + id) || {}).value || "").trim(), err = $("#ci-err");
+  if (offline()) return err.textContent = "You are offline. Connect to send.";
+  const kgIn = parseFloat(v("ci-kg")), kg = kgIn > 0 ? (imp() ? kgIn/2.20462 : kgIn) : null;
+  if (kg && (kg < 25 || kg > 400)) return err.textContent = "Check the weight.";
+  if (kg) logWeight(kg);
+  const ci = {d:today(), kg:kg ? r1(kg) : null, r:d.r, adh:d.adh || "", win:v("ci-win").slice(0, 200), hard:v("ci-hard").slice(0, 200), note:v("ci-note").slice(0, 600), qa:(c.qs || []).map((q, i) => [q, v("ci-q" + i).slice(0, 300)]).filter(x => x[1]), s:ciStats()};
+  try { const box = await ContourVault.sealJSON(vkeys.dk, {t:ciText(ci).slice(0, 1500), k:"ci", ci});
+    await Promise.race([fdb.collection(`${APP}/threads/${gidOf(cuser.uid, state.share.uid)}/msgs`).add({from:cuser.uid, at:Date.now(), iv:box.iv, ct:box.ct}), late(10000)]);
+    state.checkins = [ci, ...(state.checkins || [])].slice(0, 12); ciDraft = null; save(); closeSheet(); render(); toast(`Check-in sent to ${firstN(state.share.name)}.`);
+  } catch(e){ err.textContent = "It could not be sent. Check your connection and try again."; }
+}
+/* trainer: who has checked in this week */
+function ciTrainerCard(){
+  if (!clients.length) return ""; const rows = clients.map(c => ({c, S:clientSum[c.cid] || {}}));
+  const inW = rows.filter(x => x.S.ci && x.S.ci.at > Date.now() - 7*864e5), out = rows.filter(x => !(x.S.ci && x.S.ci.at > Date.now() - 7*864e5) && x.S.t && !x.S.loading && !x.S.err);
+  return `<section class="card"><div class="row between"><h2>Weekly check-ins</h2><span class="sub">${inW.length} of ${clients.length} in</span></div>
+    ${inW.length ? inW.sort((a, b) => b.S.ci.at - a.S.ci.at).map(({c, S}) => { const r = S.ci.ci.r || {}; return `<button class="client" data-act="ci-view" data-cid="${esc(c.cid)}"><span><b>${esc(c.name)}</b><small>${["energy","sleep","stress"].filter(k => r[k]).map(k => `${k} ${r[k]}/5`).join(" · ") || "Checked in"}${S.ci.ci.adh ? " · " + esc(S.ci.ci.adh.toLowerCase()) : ""}</small></span><small class="sub">${shortD(ymd(new Date(S.ci.at)))}${S.ci.seen ? "" : " · new"}</small></button>`; }).join("") : `<p class="sub">No check-ins in the last 7 days yet.</p>`}
+    ${out.length ? `<div class="ciout"><span class="sub">Not in yet</span>${out.map(({c}) => `<div class="entry"><div><b>${esc(c.name)}</b></div><button class="pillbtn alt" data-act="ci-nudge" data-cid="${esc(c.cid)}">Remind</button></div>`).join("")}</div>` : ""}
+    <p class="sub" style="font-size:12px">Members get a check-in card every Sunday unless you pick another day or turn it off under Send a plan › Habits and check-in.</p></section>`;
+}
+async function ciNudge(cid){
+  const c = clients.find(x => x.cid === cid); if (!c) return; if (offline()) return toast("You are offline.");
+  try { const key = await clientKey(cid), box = await ContourVault.sealJSON(key, {t:`Quick reminder: your weekly check-in is open on your Home screen. It takes about a minute.`});
+    await Promise.race([fdb.collection(`${APP}/threads/${gidOf(cid, cuser.uid)}/msgs`).add({from:cuser.uid, at:Date.now(), iv:box.iv, ct:box.ct}), late(10000)]); toast(`Reminder sent to ${firstN(c.name)}.`);
+  } catch(e){ toast("It could not be sent. Check your connection."); }
+}
+function ciViewSheet(cid){
+  const c = clients.find(x => x.cid === cid), S = clientSum[cid] || {}; if (!c || !S.ci) return;
+  seenSet("ci:" + gidOf(cid, cuser.uid), S.ci.at); S.ci.seen = true;
+  openSheet(`${head(esc(firstN(c.name)) + "'s check-in")}<p class="sub">${new Date(S.ci.at).toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"})}</p>${ciHtml(S.ci.ci)}
+    ${(S.cis || []).length > 1 ? `<details class="ingr"><summary>Earlier check-ins</summary>${S.cis.slice(1, 6).map(x => `<p class="sub" style="margin:8px 0 2px">${shortD(ymd(new Date(x.at)))}</p>${ciHtml(x.ci)}`).join("")}</details>` : ""}
+    <button class="btn" data-act="co-chat" data-cid="${esc(cid)}">Reply in messages</button>`);
+}
+/* trainer: habits and check-in settings, sent with the plan */
+function habSheet(){
+  const D = cdraft, C = D.checkin || {day:0, qs:[]}, Hs = D.habits || [];
+  openSheet(`${head("Habits and check-in for " + esc(firstN(D.name)))}<button class="linkbtn" data-act="co-plan-back" style="color:var(--scan);font-size:13px;align-self:flex-start">‹ Back</button>
+    <h2 style="font-size:16px">Daily habits</h2><p class="sub" style="margin-top:-6px">Up to 6. They show on ${esc(firstN(D.name))}'s Home with a streak, and you see the streaks when you view their day.</p>
+    <div>${Hs.map((h, i) => `<div class="entry"><div><b>${esc(h)}</b></div><button class="linkbtn" data-act="hab-del" data-i="${i}" style="color:var(--high)">Remove</button></div>`).join("") || `<p class="sub">None yet.</p>`}</div>
+    ${Hs.length < 6 ? `<div class="chips">${HB_PRESETS.filter(p => !Hs.includes(p)).map(p => `<button class="chip" data-act="hab-addp" data-v="${esc(p)}">+ ${esc(p)}</button>`).join("")}</div>
+    <div class="row"><label class="f" style="flex:1">Your own<input id="hab-new" type="text" maxlength="60" placeholder="Protein at breakfast"></label><button class="btn alt" data-act="hab-add" style="width:auto;align-self:flex-end">Add</button></div>` : ""}
+    <h2 style="font-size:16px">Weekly check-in</h2><div class="f">Check-in day<div class="chips" style="margin-top:6px">${CI_DAYS.map((x, i) => `<button class="chip${!C.off && C.day === i ? " on" : ""}" data-act="hab-day" data-v="${i}">${x.slice(0, 3)}</button>`).join("")}<button class="chip${C.off ? " on" : ""}" data-act="hab-day" data-v="off">Off</button></div></div>
+    <p class="sub">Every check-in asks for weight, energy, sleep, hunger, stress, how the plan went, their best and hardest moment, and adds their week's numbers. Add up to 3 questions of your own:</p>
+    ${[0,1,2].map(i => `<input id="hab-q${i}" class="f" type="text" maxlength="120" value="${esc((C.qs || [])[i] || "")}" placeholder="${["How many steps on average?","Any pain or injuries?","What would make next week easier?"][i]}" style="font-size:16px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)">`).join("")}
+    <div class="err" id="cp-err"></div><button class="btn" data-act="hab-send">Send to ${esc(firstN(D.name))}</button>`);
+}
+function habStash(){ const D = cdraft; if (!D || !$("#hab-q0")) return; D.checkin = D.checkin || {day:0, qs:[]}; D.checkin.qs = [0,1,2].map(i => ($("#hab-q" + i).value || "").trim().slice(0, 120)).filter(Boolean); }
+
+/* ---------- group challenges: anyone can start one and invite people with a link; trainers can invite all their clients ---------- */
+const CH_M = {
+  workouts:["Workouts finished","workouts", d => state.done[d] ? 1 : 0],
+  logdays:["Days food was logged","days", d => (state.days[d] || []).length ? 1 : 0],
+  water:["Days at 8 glasses of water","days", d => (state.water[d] || 0) >= WATER_GOAL ? 1 : 0],
+  protein:["Days hitting protein","days", d => dayTotals(d).p >= targets(state.profile, curKg()).p*0.9 ? 1 : 0],
+  active:["Active minutes","min", d => ((state.acts && state.acts[d]) || []).reduce((a, x) => a + (+x.min || 0), 0)],
+  habits:["Habit ticks","ticks", d => hbList().filter(h => hbDone(h, d)).length]
+};
+let chCache = {}, chUnsubs = [], chOpen = "", chNew = {metric:"workouts", len:14, start:"today"};
+const chU = (n, M) => n === 1 ? M[1].replace(/s$/, "") : M[1];
+const chLeft = C => Math.round((parseD(C.end) - parseD(today()))/864e5);
+function chScore(C){ const f = (CH_M[C.metric] || CH_M.workouts)[2]; let s = 0; for (let d = parseD(C.start); ymd(d) <= C.end && ymd(d) <= today(); d.setDate(d.getDate() + 1)) s += f(ymd(d)); return Math.round(s); }
+const chId = () => { const a = new Uint8Array(20), A = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"; crypto.getRandomValues(a); return [...a].map(x => A[x % A.length]).join(""); };
+const chName = () => (state.chName || firstN(state.profile.name) || "Me").slice(0, 24);
+async function chLoad(cid){
+  const d = await Promise.race([fdb.doc(`${APP}/challenges/${cid}`).get(), late(10000)]); if (!d.exists) return null;
+  const C = {id:cid, ...d.data()}; chCache[cid] = Object.assign(chCache[cid] || {ps:[], ks:[]}, {C}); return C;
+}
+async function chPush(cid, force){
+  const X = chCache[cid]; if (!X || !X.C || !cuser || offline()) return; const s = chScore(X.C), P = (state.chPushed ||= {});
+  if (!force && P[cid] && P[cid].s === s && Date.now() - P[cid].at < 6*3600e3) return;
+  try { await fdb.doc(`${APP}/challenges/${cid}/p/${cuser.uid}`).set({name:chName(), score:s, at:Date.now()}); P[cid] = {s, at:Date.now()}; save(); } catch(e){}
+}
+function chStop(){ chUnsubs.forEach(f => { try { f(); } catch(e){} }); chUnsubs = []; chOpen = ""; }
+function chWatch(cid){
+  chStop(); chOpen = cid; const X = chCache[cid] || (chCache[cid] = {ps:[], ks:[]});
+  chUnsubs.push(fdb.collection(`${APP}/challenges/${cid}/p`).onSnapshot(sn => { X.ps = sn.docs.map(d => ({uid:d.id, ...d.data()})); if (chOpen === cid) chDraw(); }, () => {}));
+  chUnsubs.push(fdb.collection(`${APP}/challenges/${cid}/k`).onSnapshot(sn => { X.ks = sn.docs.map(d => d.data()); if (chOpen === cid) chDraw(); }, () => {}));
+}
+const ord = n => n + (["th","st","nd","rd"][(n % 100 - 20) % 10] || ["th","st","nd","rd"][n % 100] || "th");
+function chRank(X){ const ps = [...(X.ps || [])].sort((a, b) => b.score - a.score || a.at - b.at); return {ps, me:ps.findIndex(p => p.uid === (cuser && cuser.uid)) + 1}; }
+function chHomeCard(){
+  if (viewing || state.demo || !CLOUD) return ""; chJoinCheck();
+  const act = (state.chals || []).map(id => chCache[id] && chCache[id].C).filter(C => C && chLeft(C) >= -2);
+  (state.chals || []).forEach(id => { if (!chCache[id] || !chCache[id].C) chLoad(id).then(C => { if (C){ chPush(id); if (tab === "home" && !$("#sheet").classList.contains("open")) render(); } }).catch(() => {}); else chPush(id); });
+  if (!act.length) return "";
+  return `<section class="card"><div class="row between"><h2>Challenges</h2><button class="linkbtn" data-act="ch-list" style="color:var(--scan);font-size:13px">All</button></div>${act.map(C => { const X = chCache[C.id], R = chRank(X), s = chScore(C), M = CH_M[C.metric] || CH_M.workouts, l = chLeft(C);
+    return `<button class="client" data-act="ch-open" data-id="${esc(C.id)}"><span><b>${esc(C.title)}</b><small>${s}${C.goal ? ` of ${C.goal}` : ""} ${chU(C.goal || s, M)} · ${l > 0 ? `${l} day${l > 1 ? "s" : ""} left` : l === 0 ? "last day" : "finished"}${C.start > today() ? ` · starts ${shortD(C.start)}` : ""}</small>${C.goal ? `<span class="bar" style="height:5px;margin-top:4px"><i style="width:${Math.min(100, s/C.goal*100)}%"></i></span>` : ""}</span><small class="sub">${R.me ? `${ord(R.me)} of ${R.ps.length}` : ""}</small></button>`; }).join("")}</section>`;
+}
+function chListSheet(){
+  const L = (state.chals || []).map(id => chCache[id] && chCache[id].C).filter(Boolean);
+  openSheet(`${head("Challenges")}<p class="sub">Start a challenge and invite friends with a link. Everyone's score comes from what they log in Contour; others see only your first name and score.</p>
+    ${L.length ? `<div>${L.map(C => `<button class="client" data-act="ch-open" data-id="${esc(C.id)}"><span><b>${esc(C.title)}</b><small>${esc((CH_M[C.metric] || CH_M.workouts)[0])} · ${shortD(C.start)} to ${shortD(C.end)}</small></span><small class="sub">${chLeft(C) < 0 ? "Finished" : "›"}</small></button>`).join("")}</div>` : ""}
+    <button class="btn" data-act="ch-new">Start a challenge</button>
+    <div class="row"><label class="f" style="flex:1">Have an invite code?<input id="ch-code" type="text" maxlength="80" autocapitalize="none" spellcheck="false" placeholder="Paste the link or code"></label><button class="btn alt" data-act="ch-join-code" style="width:auto;align-self:flex-end">Join</button></div><div class="err" id="ch-err"></div>`);
+}
+function chNewSheet(){
+  const N = chNew, tr = isTrainer();
+  openSheet(`${head("Start a challenge")}<button class="linkbtn" data-act="ch-list" style="color:var(--scan);font-size:13px;align-self:flex-start">‹ Challenges</button>
+    <label class="f">Name<input id="chn-title" type="text" maxlength="60" value="${esc(N.title || "")}" placeholder="December workout push"></label>
+    <div class="f">Score by<div class="chips" style="margin-top:6px">${Object.entries(CH_M).map(([k, m]) => `<button class="chip${N.metric === k ? " on" : ""}" data-act="chn-m" data-v="${k}">${esc(m[0])}</button>`).join("")}</div></div>
+    <div class="f">How long<div class="seg" role="group" style="margin-top:6px">${[7, 14, 30].map(n => `<button type="button" data-act="chn-len" data-v="${n}" aria-pressed="${N.len === n}">${n} days</button>`).join("")}</div></div>
+    <div class="f">Starts<div class="seg" role="group" style="margin-top:6px"><button type="button" data-act="chn-start" data-v="today" aria-pressed="${N.start === "today"}">Today</button><button type="button" data-act="chn-start" data-v="mon" aria-pressed="${N.start === "mon"}">Next Monday</button></div></div>
+    <label class="f">Goal (optional)<input id="chn-goal" type="number" inputmode="numeric" min="0" max="100000" value="${N.goal ?? ""}" placeholder="${chGoalHint(N)}"></label>
+    <label class="f">Your name on the board<input id="chn-name" type="text" maxlength="24" value="${esc(chName())}"></label>
+    <div class="err" id="chn-err"></div><button class="btn" data-act="chn-go">Create${tr && clients.length ? " and invite my clients" : ""}</button>`);
+}
+const chGoalHint = N => ({workouts:Math.round(N.len/7*4), logdays:N.len, water:N.len, protein:N.len, active:Math.round(N.len/7*150), habits:N.len*3})[N.metric] || "";
+function chNewStash(){ const v = id => ($("#" + id) || {}).value; if (v("chn-title") != null) chNew.title = v("chn-title").trim().slice(0, 60); if (v("chn-goal") != null) chNew.goal = v("chn-goal") === "" ? null : Math.max(0, Math.min(100000, Math.round(+v("chn-goal")))); if (v("chn-name") != null && v("chn-name").trim()) state.chName = v("chn-name").trim().slice(0, 24); }
+async function chCreate(){
+  chNewStash(); const N = chNew, err = $("#chn-err"); if (!N.title) return err.textContent = "Give it a name."; if (offline()) return err.textContent = "You are offline. Connect to start a challenge.";
+  const s = new Date(); if (N.start === "mon"){ s.setDate(s.getDate() + ((8 - s.getDay()) % 7 || 7)); } const e = new Date(s); e.setDate(e.getDate() + N.len - 1);
+  const id = chId(), C = {owner:cuser.uid, ownerName:chName(), title:N.title, metric:N.metric, goal:N.goal || 0, start:ymd(s), end:ymd(e), at:Date.now(), coach:isTrainer()};
+  try { await Promise.race([fdb.doc(`${APP}/challenges/${id}`).set(C), late(10000)]); }
+  catch(x){ return err.textContent = x && x.code === "permission-denied" ? "Challenges aren't switched on for this account yet. Try again after the next update." : "It could not be created. Check your connection."; }
+  chCache[id] = {C:{id, ...C}, ps:[], ks:[]}; state.chals = [...new Set([id, ...(state.chals || [])])]; save(); await chPush(id, true);
+  let sent = 0; if (isTrainer()) for (const c of clients){ try { const key = await clientKey(c.cid), box = await ContourVault.sealJSON(key, {t:`Join my challenge: ${C.title}. Open it from this message.`, k:"ch", ch:{id, title:C.title}}); await fdb.collection(`${APP}/threads/${gidOf(c.cid, cuser.uid)}/msgs`).add({from:cuser.uid, at:Date.now(), iv:box.iv, ct:box.ct}); sent++; } catch(x){} }
+  chNew = {metric:"workouts", len:14, start:"today"}; chSheet(id); if (sent) toast(`Invite sent to ${sent} client${sent > 1 ? "s" : ""}.`);
+}
+const chLink = id => location.origin + location.pathname + "?join=" + id;
+function chSheet(id){
+  const X = chCache[id]; if (!X || !X.C) return; openSheet(`<div id="ch-box"></div>`); chWatch(id); chDraw();
+}
+function chDraw(){
+  const box = $("#ch-box"), X = chCache[chOpen]; if (!box || !X || !X.C) return; const C = X.C, M = CH_M[C.metric] || CH_M.workouts, R = chRank(X), me = cuser && cuser.uid, l = chLeft(C), lead = R.ps.length ? R.ps[0].score : 0;
+  const kc = u => X.ks.filter(k => k.to === u).length, gave = u => X.ks.some(k => k.to === u && k.from === me);
+  box.innerHTML = `${head(esc(C.title))}<p class="sub">${esc(M[0])} · ${shortD(C.start)} to ${shortD(C.end)} · ${l > 0 ? `${l} day${l > 1 ? "s" : ""} left` : l === 0 ? "last day" : "finished"}${C.goal ? ` · goal ${C.goal} ${M[1]}` : ""}<br>Started by ${esc(C.ownerName || "someone")}${C.coach ? " (trainer)" : ""}.</p>
+    <div class="board">${R.ps.length ? R.ps.map((p, i) => `<div class="brow${p.uid === me ? " me" : ""}"><span class="rk">${i + 1}</span><span class="bn"><b>${esc(p.name)}${p.uid === me ? " (you)" : ""}</b><span class="bar" style="height:5px"><i style="width:${Math.min(100, p.score/Math.max(1, C.goal || lead)*100)}%"></i></span></span><span class="bs">${p.score}<small> ${chU(p.score, M)}</small></span>
+      ${p.uid === me ? `<span class="kd">${kc(p.uid) ? "👏 " + kc(p.uid) : ""}</span>` : `<button class="kd${gave(p.uid) ? " on" : ""}" data-act="ch-kudos" data-to="${esc(p.uid)}" aria-pressed="${gave(p.uid)}" aria-label="High five ${esc(p.name)}">👏 ${kc(p.uid) || ""}</button>`}</div>`).join("") : `<p class="sub">Loading the board…</p>`}</div>
+    <div class="grid2"><button class="btn" data-act="ch-share">Invite people</button><button class="btn alt" data-act="ch-refresh">Update my score</button></div>
+    <p class="sub" style="font-size:12px">Scores come from each person's own Contour log and update when they open the app. Others see your first name and score only.</p>
+    <button class="linkbtn" data-act="ch-leave" style="color:var(--high);font-size:13px;align-self:flex-start">${C.owner === me ? "Delete this challenge" : "Leave this challenge"}</button>`;
+}
+let chPending = (() => { try { const m = /[?&]join=([A-Za-z0-9]{20})\b/.exec(location.search); if (m){ sessionStorage.setItem("contour-join", m[1]); history.replaceState(null, "", location.pathname + location.hash); } return sessionStorage.getItem("contour-join") || ""; } catch(e){ return ""; } })();
+function chJoinCheck(){ if (!chPending || !cuser || state.demo || viewing) return; const id = chPending; chPending = ""; try { sessionStorage.removeItem("contour-join"); } catch(e){} setTimeout(() => chJoinSheet(id), 400); }
+async function chJoinSheet(id){
+  if ((state.chals || []).includes(id) && chCache[id] && chCache[id].C) return chSheet(id);
+  openSheet(`${head("Join a challenge")}<p class="sub">Loading…</p>`); let C = null; try { C = await chLoad(id); } catch(e){}
+  if (!C) return openSheet(`${head("Join a challenge")}<p class="sub">That challenge couldn't be found. It may have been deleted, or the link was cut short.</p>`);
+  const M = CH_M[C.metric] || CH_M.workouts;
+  openSheet(`${head(esc(C.title))}<p class="sub">${esc(C.ownerName || "Someone")} invited you. Score: ${esc(M[0].toLowerCase())}, ${shortD(C.start)} to ${shortD(C.end)}${C.goal ? `, goal ${C.goal} ${M[1]}` : ""}.</p>
+    <label class="f">Your name on the board<input id="chj-name" type="text" maxlength="24" value="${esc(chName())}"></label>
+    <p class="sub">Others in the challenge see this name and your score, nothing else from your log.</p><div class="err" id="chj-err"></div><button class="btn" data-act="ch-join" data-id="${esc(id)}">Join</button>`);
+}
+async function chJoin(id){
+  const n = (($("#chj-name") || {}).value || "").trim(); if (n) state.chName = n.slice(0, 24); if (offline()) return $("#chj-err").textContent = "You are offline.";
+  state.chals = [...new Set([id, ...(state.chals || [])])]; save(); await chPush(id, true);
+  if (!(state.chPushed || {})[id]){ state.chals = state.chals.filter(x => x !== id); save(); return $("#chj-err").textContent = "Couldn't join right now. Check your connection."; }
+  chSheet(id); toast("You're in.");
+}
+
+
 /* ---------- voice log: say what you ate; matched to your own recent foods first, AI only for the rest ---------- */
 let vl = null, vlRec = null;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -3549,6 +4002,56 @@ const forms = {
     closeSheet(); render();
   }
 };
+/* ---------- wiring ---------- */
+Object.assign(actions, {
+  "hb-tick"(el){ const id = el.dataset.id, L = ((state.habitLog ||= {})[today()] ||= []), i = L.indexOf(id); if (i >= 0) L.splice(i, 1); else L.push(id);
+    for (const d of Object.keys(state.habitLog)) if (d < daysAgo(120)) delete state.habitLog[d]; save(); render(); if (i < 0) hbMilestone(); },
+  "hb-edit"(){ hbEditSheet(); },
+  "hb-addp"(el){ const H = hbStash(); (H.custom ||= []).push({id:"u" + uid().slice(0, 8), name:el.dataset.v}); save(); hbEditSheet(); },
+  "hb-add"(){ const v = (($("#hb-new") || {}).value || "").trim().slice(0, 60); if (!v) return; const H = hbStash(); (H.custom ||= []).push({id:"u" + uid().slice(0, 8), name:v}); save(); hbEditSheet(); },
+  "hb-del"(el){ const H = hbStash(); H.custom = (H.custom || []).filter(c => c.id !== el.dataset.id); save(); hbEditSheet(); },
+  "hb-save"(){ hbStash(); save(); closeSheet(); render(); },
+  "ci-open"(){ ciSheet(); },
+  "ci-rate"(el){ (ciDraft ||= {r:{}, adh:""}).r[el.dataset.k] = +el.dataset.v; el.parentNode.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b === el)); },
+  "ci-adh"(el){ (ciDraft ||= {r:{}, adh:""}).adh = el.dataset.v; el.parentNode.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b === el)); },
+  "ci-send"(){ ciSend(); },
+  "ci-view"(el){ ciViewSheet(el.dataset.cid); },
+  "ci-nudge"(el){ ciNudge(el.dataset.cid); },
+  "hab-addp"(el){ habStash(); const D = cdraft; D.habits = [...(D.habits || []), el.dataset.v].slice(0, 6); habSheet(); },
+  "hab-add"(){ habStash(); const v = (($("#hab-new") || {}).value || "").trim().slice(0, 60); if (!v) return; cdraft.habits = [...(cdraft.habits || []), v].slice(0, 6); habSheet(); },
+  "hab-del"(el){ habStash(); cdraft.habits = (cdraft.habits || []).filter((_, i) => i !== +el.dataset.i); habSheet(); },
+  "hab-day"(el){ habStash(); const C = (cdraft.checkin ||= {day:0, qs:[]}); if (el.dataset.v === "off") C.off = true; else { C.off = false; C.day = +el.dataset.v; } habSheet(); },
+  "hab-send"(){ habStash(); sendPlan(); },
+  "ch-list"(){ chStop(); chListSheet(); (state.chals || []).forEach(id => { if (!chCache[id] || !chCache[id].C) chLoad(id).then(() => { if ($("#ch-code")) chListSheet(); }).catch(() => {}); }); },
+  "ch-new"(){ chStop(); chNewSheet(); },
+  "chn-m"(el){ chNewStash(); chNew.metric = el.dataset.v; chNew.goal = null; chNewSheet(); },
+  "chn-len"(el){ chNewStash(); chNew.len = +el.dataset.v; chNew.goal = null; chNewSheet(); },
+  "chn-start"(el){ chNewStash(); chNew.start = el.dataset.v; chNewSheet(); },
+  "chn-go"(el){ el.disabled = true; chCreate().finally(() => { el.disabled = false; }); },
+  "ch-open"(el){ const id = el.dataset.id; if (chCache[id] && chCache[id].C) chSheet(id); else chJoinSheet(id); },
+  "ch-join"(el){ chJoin(el.dataset.id); },
+  "ch-join-code"(){ const m = /([A-Za-z0-9]{20})\s*$/.exec((($("#ch-code") || {}).value || "").trim()); if (!m) return $("#ch-err").textContent = "Paste the whole invite link or code."; chJoinSheet(m[1]); },
+  "ch-msg-join"(el){ closeSheet(); chJoinSheet(el.dataset.id); },
+  async "ch-share"(){ const X = chCache[chOpen]; if (!X) return; const url = chLink(chOpen), t = `Join my Contour challenge: ${X.C.title}`;
+    try { if (navigator.share){ await navigator.share({title:"Contour challenge", text:t, url}); return; } } catch(e){ if (e && e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(url); toast("Invite link copied. Paste it in a message."); } catch(e){ toast(url); } },
+  async "ch-refresh"(){ await chPush(chOpen, true); toast("Score updated."); },
+  async "ch-kudos"(el){ const id = chOpen, to = el.dataset.to, ref = fdb.doc(`${APP}/challenges/${id}/k/${cuser.uid}_${to}`);
+    try { if (el.getAttribute("aria-pressed") === "true") await ref.delete(); else await ref.set({from:cuser.uid, to, at:Date.now()}); } catch(e){ toast("Couldn't send that. Check your connection."); } },
+  async "ch-leave"(){ const id = chOpen, X = chCache[id]; if (!X) return; const own = X.C.owner === cuser.uid;
+    if (!confirmLeave(id)) return; try { if (own) await fdb.doc(`${APP}/challenges/${id}`).delete(); else await fdb.doc(`${APP}/challenges/${id}/p/${cuser.uid}`).delete(); } catch(e){ return toast("Couldn't do that right now."); }
+    state.chals = (state.chals || []).filter(x => x !== id); delete chCache[id]; save(); chStop(); closeSheet(); render(); toast(own ? "Challenge deleted." : "You left the challenge."); }
+});
+const chLeaveAsk = {};
+function confirmLeave(id){ if (chLeaveAsk[id] && Date.now() - chLeaveAsk[id] < 5000) return true; chLeaveAsk[id] = Date.now(); toast("Tap again to confirm."); return false; }
+// The guided workout keeps a list of the moves you ticked, for the recovery map.
+{ const fin = actions["wk-finish"]; actions["wk-finish"] = function(el, e){ const ticked = [...document.querySelectorAll("[data-wk]:checked")].map(x => +x.dataset.wk), day = buildWeek()[weekDates().indexOf(today())];
+    const r = fin.call(this, el, e); if (ticked.length && state.done[today()]){ recRecord(ticked, day); save(); render(); } return r; }; }
+{ const pick = actions["co-pick"]; actions["co-pick"] = function(el, e){ if (el.dataset.v === "hab") return habSheet(); return pick.call(this, el, e); }; }
+{ const cs = closeSheet; closeSheet = function(){ chStop(); return cs.apply(this, arguments); }; }
+{ const ap = applyPlan; applyPlan = function(){ const r = ap.apply(this, arguments); if (coachPlan && !coachPlan.err) state.coachHabits = Array.isArray(coachPlan.habits) ? coachPlan.habits.slice(0, 6) : []; return r; }; }
+{ const back = actions["co-plan-back"]; actions["co-plan-back"] = function(el, e){ habStash(); return back.call(this, el, e); }; }
+
 function logWeight(kg){ const t = today(), i = state.weights.findIndex(x => x.d === t); const e = {d:t, kg:r1(kg)}; if (i >= 0) state.weights[i] = e; else state.weights.push(e); }
 
 document.addEventListener("click", e => {
