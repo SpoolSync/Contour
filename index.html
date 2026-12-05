@@ -3002,6 +3002,22 @@ function hkHomeCard(){
     <div class="reads">${t.kcal != null ? `<div class="read"><span>Active energy</span><span class="v">${t.kcal} kcal${x && eatBack() ? `<span class="d">${Math.round(x*eatBack())} added to today's food budget</span>` : ""}</span></div>` : ""}${t.ex != null ? `<div class="read"><span>Exercise</span><span class="v">${t.ex} min</span></div>` : ""}${t.rhr != null ? `<div class="read"><span>Resting heart rate</span><span class="v">${t.rhr} bpm</span></div>` : ""}${t.bf != null ? `<div class="read"><span>Body fat</span><span class="v">${t.bf}%</span></div>` : ""}${t.sleep != null ? `<div class="read"><span>Sleep</span><span class="v">${t.sleep} h</span></div>` : ""}</div></section>`;
 }
 
+
+/* ---------- a member who should have signed up as a trainer can switch the account over ---------- */
+function toTrainerBox(){
+  if (!CLOUD || !cuser || state.demo || isTrainer() || viewing) return "";
+  return `<div class="owner"><div><h2>Are you a fitness trainer?</h2><p class="sub">Switch this account to a trainer account to get a Clients screen, a trainer card members can find, and plans and messages.</p></div><button type="button" class="btn alt" data-act="to-trainer">Switch to a trainer account</button></div>`;
+}
+function toTrainerSheet(){
+  const food = Object.keys(state.days || {}).filter(d => (state.days[d] || []).length).length, wts = (state.weights || []).length, sc = (state.scans || []).length;
+  const has = food + wts + sc > 0;
+  openSheet(`${head("Switch to a trainer account")}<p class="sub">Trainer accounts don't keep a personal food and workout log. Switching starts this account fresh as a trainer.</p>
+    ${has ? `<p class="note">This account has ${[food ? `${food} day${food > 1 ? "s" : ""} of food` : "", wts ? `${wts} weight${wts > 1 ? "s" : ""}` : "", sc ? `${sc} body scan${sc > 1 ? "s" : ""}` : ""].filter(Boolean).join(", ")}. They will be removed. Use Export all first if you want a copy.</p>` : ""}
+    ${state.share && state.share.cloud ? `<p class="sub">You'll also stop sharing with ${esc(firstN(state.share.name))}.</p>` : ""}
+    <label class="f">Your name as a trainer<input id="tt-name" type="text" maxlength="30" value="${esc(state.profile.name || (cuser && cuser.displayName) || "")}"></label>
+    <div class="err" id="tt-err"></div><button class="btn" data-act="to-trainer-go">${has ? "Remove my log and switch" : "Switch to trainer"}</button>`);
+}
+
 /* ---------- voice log: say what you ate; matched to your own recent foods first, AI only for the rest ---------- */
 let vl = null, vlRec = null;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -3618,7 +3634,7 @@ function profileSheet(){
     <p class="sub">Your profile, scans and food log are private to you. This app is for adults and gives general fitness guidance, not medical advice. <button type="button" class="linkbtn" data-act="privacy" style="color:var(--scan);font-size:13.5px">Privacy and your data</button></p>
     <details><summary style="cursor:pointer;font-weight:600">Have an import code?</summary><label class="f" style="margin-top:8px">Paste it here<textarea id="imp-text" rows="3" style="background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;font-size:14px;color:var(--ink);width:100%" placeholder="CONTOUR1:…"></textarea></label><button type="button" class="btn alt" data-act="import" style="margin-top:8px">Import profile and scan</button><div class="err" id="imp-err"></div></details>
     <details class="links"><summary style="cursor:pointer;font-weight:600">Where the data comes from</summary><p class="sub">Exercises: <a href="https://github.com/yuhonas/free-exercise-db">free-exercise-db</a>, public domain. Foods: <a href="https://fdc.nal.usda.gov/">USDA FoodData Central, SR Legacy</a>, public domain, plus a short list of common dishes with approximate values and foods added by people using this app. BMI and waist lines: <a href="https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/healthy-weights/canadian-guidelines-body-weight-classification-adults/quick-reference-tool-professionals.html">Health Canada body weight classification</a> and the <a href="https://pubmed.ncbi.nlm.nih.gov/14726171/">WHO expert consultation on Asian populations</a>. Body fat: US Navy circumference method.</p></details>
-  </form>${state.demo && subtle ? `<button type="button" class="btn alt" data-act="be-trainer">I am a fitness trainer</button>` : ""}${shareBox()}${hkBox()}${state.demo ? "" : `<div class="owner"><div><h2>Ideas or problems?</h2><p class="sub">Tell Sachin what would make Contour better or what went wrong. Nothing from your logs is sent.</p></div><button type="button" class="btn alt" data-act="feedback">Send feedback</button></div><div class="owner"><div><h2>Help and setup</h2><p class="sub">Walk through the setup questions again, or bring back the screen tips.</p></div><div class="grid2"><button type="button" class="btn alt" data-act="ob-redo">Redo setup</button><button type="button" class="btn alt" data-act="tips-reset">${state.toursOff ? "Turn tips on" : "Show tips again"}</button></div>${state.toursOff ? "" : `<button type="button" class="linkbtn" data-act="tips-off" style="color:var(--muted);font-size:13px;align-self:flex-start">Turn off screen tips</button>`}</div><div class="owner"><div><h2>Your data</h2><p class="sub">Download a copy of everything Contour keeps about you.</p></div><div class="grid2"><button type="button" class="btn alt" data-act="export" data-v="json">Export all (JSON)</button><button type="button" class="btn alt" data-act="export" data-v="csv">Food log (CSV)</button></div><div class="err" id="ex-msg" style="color:var(--muted)"></div>${CLOUD && cuser ? `<button type="button" class="linkbtn" data-act="del-open" style="color:var(--high);font-size:13.5px;align-self:flex-start">Delete my Contour data</button>` : ""}</div>`}${!isOwner && (CLOUD || (gateDoc && subtle)) ? `<button type="button" class="btn alt" data-act="logout">Log out${CLOUD && cuser ? " · " + esc(cuser.email || "") : ""}</button>` : ""}${ownerPanel()}`);
+  </form>${state.demo && subtle ? `<button type="button" class="btn alt" data-act="be-trainer">I am a fitness trainer</button>` : ""}${shareBox()}${hkBox()}${toTrainerBox()}${state.demo ? "" : `<div class="owner"><div><h2>Ideas or problems?</h2><p class="sub">Tell Sachin what would make Contour better or what went wrong. Nothing from your logs is sent.</p></div><button type="button" class="btn alt" data-act="feedback">Send feedback</button></div><div class="owner"><div><h2>Help and setup</h2><p class="sub">Walk through the setup questions again, or bring back the screen tips.</p></div><div class="grid2"><button type="button" class="btn alt" data-act="ob-redo">Redo setup</button><button type="button" class="btn alt" data-act="tips-reset">${state.toursOff ? "Turn tips on" : "Show tips again"}</button></div>${state.toursOff ? "" : `<button type="button" class="linkbtn" data-act="tips-off" style="color:var(--muted);font-size:13px;align-self:flex-start">Turn off screen tips</button>`}</div><div class="owner"><div><h2>Your data</h2><p class="sub">Download a copy of everything Contour keeps about you.</p></div><div class="grid2"><button type="button" class="btn alt" data-act="export" data-v="json">Export all (JSON)</button><button type="button" class="btn alt" data-act="export" data-v="csv">Food log (CSV)</button></div><div class="err" id="ex-msg" style="color:var(--muted)"></div>${CLOUD && cuser ? `<button type="button" class="linkbtn" data-act="del-open" style="color:var(--high);font-size:13.5px;align-self:flex-start">Delete my Contour data</button>` : ""}</div>`}${!isOwner && (CLOUD || (gateDoc && subtle)) ? `<button type="button" class="btn alt" data-act="logout">Log out${CLOUD && cuser ? " · " + esc(cuser.email || "") : ""}</button>` : ""}${ownerPanel()}`);
 }
 function scanSheet(){
   const l = state.demo ? null : state.scans[state.scans.length-1], v = k => l && l[k] != null ? showLen(l[k]) : "";
@@ -4152,6 +4168,14 @@ Object.assign(actions, {
 HB_AUTO.steps = {name:"Walk my step goal", hint:"Ticks itself from Apple Health steps", ok:d => ((hkDay(d) || {}).steps || 0) >= (state.stepGoal || 10000), needs:"hk"};
 CH_M.steps = ["Steps (Apple Health)","steps", d => (hkDay(d) || {}).steps || 0];
 { const act = CH_M.active[2]; CH_M.active[2] = d => Math.max(act(d), (hkDay(d) || {}).ex || 0); }
+
+Object.assign(actions, {
+  "to-trainer"(){ toTrainerSheet(); },
+  async "to-trainer-go"(el){ const n = (($("#tt-name") || {}).value || "").trim(); if (!n) return $("#tt-err").textContent = "Enter your name.";
+    if (offline()) return $("#tt-err").textContent = "You are offline. Connect to switch.";
+    el.disabled = true; const sh = state.share; if (sh && sh.cloud && sh.uid) await fdb.doc(`${APP}/grants/${cuser.uid}_${sh.uid}`).delete().catch(() => {});
+    await cloudBecomeTrainer(n); toast("You're set up as a trainer."); }
+});
 
 function logWeight(kg){ const t = today(), i = state.weights.findIndex(x => x.d === t); const e = {d:t, kg:r1(kg)}; if (i >= 0) state.weights[i] = e; else state.weights.push(e); }
 

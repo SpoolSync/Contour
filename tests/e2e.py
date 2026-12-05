@@ -238,6 +238,11 @@ async def main():
         await m.click("[data-act=profile]"); await m.click("[data-act=del-open]"); await m.fill("#del-pw", PW); await m.check("#del-ok"); await submit(m, "del"); await m.wait_for_timeout(6000); await shot(m, "m21_after_delete")
         after = await text(m, "#view")
         ok("after deleting Contour data the account still signs in and starts fresh", "passcode" in after.lower() or await m.locator(".ob").count() > 0, after[:160])
+        # a member who meant to sign up as a trainer switches the account over
+        s2, s2err = await page_for(b); await signup(s2, "Sai Coach", f"switch.{secrets.token_hex(3)}@example.test"); await onboard(s2)
+        await s2.click("[data-act=profile]"); await s2.click("[data-act=to-trainer]"); await shot(s2, "m27_switch"); await s2.click("[data-act=to-trainer-go]"); await s2.wait_for_timeout(2500)
+        sv = await text(s2, "#view")
+        ok("a member account can switch to a trainer account", "Your clients" in sv and "Confirm your email first" in sv and await s2.evaluate("isTrainer()"), sv[:200])
         ok("no page errors (member)", not [e for e in merr if "permission" not in e.lower() and "404" not in e], merr[:4]); ok("no page errors (trainer)", not terr, terr[:4])
         print(f"\n{len(log)} passed, {len(fails)} failed: {fails}")
         await b.close()
