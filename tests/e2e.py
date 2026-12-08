@@ -110,7 +110,8 @@ async def main():
         link = [c for c in codes if c["email"] == te and c["requestType"] == "VERIFY_EMAIL"]
         ok("verification email sent to trainer", bool(link), len(codes))
         if link: urllib.request.urlopen(link[-1]["oobLink"]).read()
-        if await t.locator("[data-act=vf-check]").count(): await t.click("[data-act=vf-check]"); await t.wait_for_timeout(2500)
+        await t.evaluate("vfAuto = 0; document.dispatchEvent(new Event('visibilitychange'))"); await t.wait_for_timeout(3000)
+        ok("trainer's confirmed email is picked up without tapping anything", await t.evaluate("cuser.emailVerified") and "Confirm your email first" not in await text(t, "#view") and await t.evaluate("(async () => (await fdb.doc('directory/' + cuser.email.toLowerCase()).get()).data().trainer)()"), await text(t, "#view"))
         await t.click("[data-tab=texs]"); await t.click("[data-act=tex-new]")
         await t.fill("#tx-lib", "goblet squat"); await t.wait_for_timeout(300)
         if await t.locator("#tx-lib-hits [data-act=tx-libpick]").count(): await t.click("#tx-lib-hits [data-act=tx-libpick] >> nth=0")

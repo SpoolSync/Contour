@@ -1569,7 +1569,7 @@ async function cloudBecomeTrainer(name){
   save(); closeSheet(); tab = "clients"; render(); cloudTrainerInit(); cloudTexInit(true); return true;
 }
 function cloudTrainerInit(){
-  if (!isTrainer() || !cuser || grantsUnsub) return;
+  setTimeout(vfAutoCheck, 1500); if (!isTrainer() || !cuser || grantsUnsub) return;
   grantsUnsub = fdb.collection(`${APP}/grants`).where("trainer", "==", cuser.uid).onSnapshot(snap => {
     const list = []; snap.forEach(d => { const g = d.data() || {}; if (g.member) list.push({cid:String(g.member), name:String(g.memberName || "Member").slice(0, 30), since:String(g.since || "")}); });
     clients = list.sort((a,b) => a.name.localeCompare(b.name)); if (tab === "clients" && !viewing) render();
@@ -4176,6 +4176,15 @@ Object.assign(actions, {
     el.disabled = true; const sh = state.share; if (sh && sh.cloud && sh.uid) await fdb.doc(`${APP}/grants/${cuser.uid}_${sh.uid}`).delete().catch(() => {});
     await cloudBecomeTrainer(n); toast("You're set up as a trainer."); }
 });
+
+// A trainer who confirmed their email in another app is picked up on its own when Contour opens or comes back, no button needed.
+let vfAuto = 0;
+async function vfAutoCheck(){
+  if (!CLOUD || !cuser || cuser.emailVerified || !isTrainer() || viewing || offline() || Date.now() - vfAuto < 30e3) return; vfAuto = Date.now();
+  try { await cuser.reload(); cuser = firebase.auth().currentUser; if (!cuser.emailVerified) return; await cuser.getIdToken(true); lastDir = ""; await cloudDirectory(); toast("Email confirmed. Set up your trainer card so members can find you."); render(); } catch(e){}
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") vfAutoCheck(); });
+setInterval(vfAutoCheck, 60e3);
 
 function logWeight(kg){ const t = today(), i = state.weights.findIndex(x => x.d === t); const e = {d:t, kg:r1(kg)}; if (i >= 0) state.weights[i] = e; else state.weights.push(e); }
 
